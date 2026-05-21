@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QCheckBox, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QVBoxLayout, QWidget
 
 from s4mo.actions.profile_manager import plan_profile
@@ -12,6 +13,9 @@ PROFILE_CATEGORIES = ("Hair", "Clothes", "Shoes", "Makeup", "Skin", "BuildBuy", 
 
 
 class ProfilesPage(QWidget):
+    activate_categories_requested = Signal(list)
+    restore_all_requested = Signal()
+
     def __init__(self, database: Database) -> None:
         super().__init__()
         self.database = database
@@ -46,8 +50,14 @@ class ProfilesPage(QWidget):
         create_button.clicked.connect(self._create_profile)
         preview_button = make_button("Посчитать план")
         preview_button.clicked.connect(self._preview_plan)
+        activate_button = make_button("Активировать выбранное")
+        activate_button.clicked.connect(self._activate_current)
+        restore_button = make_button("Восстановить все моды")
+        restore_button.clicked.connect(self.restore_all_requested.emit)
         actions.addWidget(create_button)
         actions.addWidget(preview_button)
+        actions.addWidget(activate_button)
+        actions.addWidget(restore_button)
         actions.addStretch()
         layout.addLayout(actions)
 
@@ -71,7 +81,13 @@ class ProfilesPage(QWidget):
 
     def _create_profile(self) -> None:
         name = self.name_input.text().strip() or "Новый профиль"
-        self.database.create_profile(name)
+        profile_id = self.database.create_profile(name)
+        if self.result is not None:
+            active_categories = set(self._active_categories())
+            self.database.replace_profile_items(
+                profile_id,
+                [(file.relative_path, file.category in active_categories) for file in self.result.files],
+            )
         self.name_input.clear()
         self._refresh_profiles()
 
@@ -84,6 +100,9 @@ class ProfilesPage(QWidget):
             f"Профиль «{plan.name}»: активно {len(plan.active_files)} файлов, "
             f"будет отключено {len(plan.files_to_disable)} файлов. Массовое применение добавим после подтверждения backup."
         )
+
+    def _activate_current(self) -> None:
+        self.activate_categories_requested.emit(list(self._active_categories()))
 
     def _refresh_profiles(self) -> None:
         profiles = self.database.profiles()

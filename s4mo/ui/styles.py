@@ -6,6 +6,10 @@ QWidget {
     font-size: 14px;
 }
 
+QLabel {
+    background: transparent;
+}
+
 QMainWindow, #AppRoot {
     background: #f6f8fc;
 }
@@ -105,6 +109,20 @@ QMainWindow, #AppRoot {
 }
 
 #SecondaryButton:hover {
+    background: #f2f6fd;
+}
+
+#IconButton {
+    background: #ffffff;
+    color: #344054;
+    border: 1px solid #d0d8e7;
+    border-radius: 8px;
+    padding: 0;
+    font-size: 18px;
+    font-weight: 800;
+}
+
+#IconButton:hover {
     background: #f2f6fd;
 }
 

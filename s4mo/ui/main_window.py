@@ -1,10 +1,11 @@
 from __future__ import annotations
 
 import os
-import subprocess
 from pathlib import Path
 
 from PySide6.QtCore import QObject, QThread, Qt, Signal, Slot
+from PySide6.QtGui import QDesktopServices
+from PySide6.QtCore import QUrl
 from PySide6.QtWidgets import (
     QFileDialog,
     QHBoxLayout,
@@ -20,10 +21,12 @@ from PySide6.QtWidgets import (
 from s4mo.actions.backup_manager import create_backup
 from s4mo.actions.cache_cleaner import clean_cache
 from s4mo.actions.disable_file import disable_file
+from s4mo.actions.file_state import restore_all_disabled, set_active_subset
+from s4mo.actions.restore_file import restore_file
 from s4mo.config import AppConfig, load_config, save_config
 from s4mo.database import Database
-from s4mo.models import ScanResult
-from s4mo.scanner.mod_scanner import scan_mods_folder
+from s4mo.models import ModFile, ScanResult
+from s4mo.scanner.mod_scanner import DISABLED_FOLDER_NAME, scan_mods_folder
 from s4mo.ui.components import PlumbobLogo, make_button
 from s4mo.ui.conflicts_page import ConflictsPage
 from s4mo.ui.crash_helper_page import CrashHelperPage
@@ -112,11 +115,22 @@ class MainWindow(QMainWindow):
         self.dashboard.backup_requested.connect(self.create_backup)
         self.dashboard.cache_requested.connect(self.clean_default_cache)
         self.dashboard.crash_helper_requested.connect(lambda: self.switch_page(6))
+        self.dashboard.profiles_requested.connect(lambda: self.switch_page(4))
+        self.dashboard.fifty_requested.connect(lambda: self.switch_page(5))
+        self.dashboard.restore_requested.connect(self.restore_last_disabled)
         self.duplicates.disable_files_requested.connect(self.disable_files)
         self.duplicates.open_folder_requested.connect(self.open_folder)
         self.heavy_files.disable_files_requested.connect(self.disable_files)
         self.heavy_files.open_folder_requested.connect(self.open_folder)
         self.crash.open_folder_requested.connect(self.open_folder)
+        self.crash.disable_suspicious_requested.connect(self.disable_files)
+        self.crash.fifty_requested.connect(lambda: self.switch_page(5))
+        self.crash.clean_cache_requested.connect(self.clean_default_cache)
+        self.crash.backup_requested.connect(self.create_backup)
+        self.crash.open_error_requested.connect(self.open_file)
+        self.profiles.activate_categories_requested.connect(self.activate_profile_categories)
+        self.profiles.restore_all_requested.connect(self.restore_all_mods)
+        self.fifty.apply_split_requested.connect(self.apply_fifty_split)
         self.settings.config_saved.connect(self.on_config_saved)
 
     def _build_sidebar(self) -> QWidget:
@@ -167,12 +181,26 @@ class MainWindow(QMainWindow):
         promo.setObjectName("Card")
         promo_layout = QVBoxLayout(promo)
         promo_layout.setContentsMargins(16, 14, 16, 14)
+        image_label = QLabel()
+        asset_path = Path(__file__).resolve().parents[1] / "assets" / "sidebar_sims_group.png"
+        if asset_path.exists():
+            from PySide6.QtGui import QPixmap
+
+            image_label.setPixmap(QPixmap(str(asset_path)).scaled(220, 92, Qt.KeepAspectRatioByExpanding, Qt.SmoothTransformation))
+            image_label.setFixedHeight(92)
+            image_label.setAlignment(Qt.AlignCenter)
+            promo_layout.addWidget(image_label)
         promo_title = QLabel("Sims 4 Mod Optimizer")
         promo_title.setStyleSheet("font-weight: 800; background: transparent;")
         promo_hint = QLabel("Оптимизируйте свою игру.\nИграйте без проблем.")
         promo_hint.setStyleSheet("color: #667085; background: transparent;")
+        author = QLabel('<a href="https://t.me/BAG1BAG1">Автор мода: @BAG1BAG1</a>')
+        author.setOpenExternalLinks(False)
+        author.linkActivated.connect(lambda url: QDesktopServices.openUrl(QUrl(url)))
+        author.setStyleSheet("color: #1264f5; background: transparent; font-weight: 700;")
         promo_layout.addWidget(promo_title)
         promo_layout.addWidget(promo_hint)
+        promo_layout.addWidget(author)
         layout.addWidget(promo)
         self.switch_page(0)
         return sidebar
@@ -258,6 +286,17 @@ class MainWindow(QMainWindow):
         )
         if answer != QMessageBox.Yes:
             return
+        if self.config.create_backup_before_actions and len(files) > 1:
+            try:
+                create_backup(mods_path, selected_files=[Path(file_name) for file_name in files])
+            except Exception as exc:
+                backup_answer = QMessageBox.question(
+                    self,
+                    "Backup не создан",
+                    f"Не удалось создать backup: {exc}\nПродолжить отключение без backup?",
+                )
+                if backup_answer != QMessageBox.Yes:
+                    return
         moved = 0
         errors: list[str] = []
         for file_name in files:
@@ -269,6 +308,98 @@ class MainWindow(QMainWindow):
                 errors.append(f"{file_name}: {exc}")
         QMessageBox.information(self, "Готово", f"Отключено файлов: {moved}\nОшибок: {len(errors)}")
         self.start_scan()
+
+    def restore_last_disabled(self) -> None:
+        mods_path = self._ensure_mods_path()
+        if mods_path is None:
+            return
+        rows = self.database.rollback_actions(limit=1)
+        if not rows:
+            QMessageBox.information(self, "Откат", "Нет действий, доступных для отката.")
+            return
+        row = rows[0]
+        try:
+            record = restore_file(mods_path, Path(row["new_path"]), Path(row["original_path"]))
+            self.database.log_action(record)
+            self.database.set_rollback_available(int(row["id"]), False)
+        except Exception as exc:
+            QMessageBox.critical(self, "Откат", str(exc))
+            return
+        QMessageBox.information(self, "Откат", "Файл возвращён обратно.")
+        self.start_scan()
+
+    def restore_all_mods(self) -> None:
+        mods_path = self._ensure_mods_path()
+        if mods_path is None:
+            return
+        answer = QMessageBox.question(self, "Восстановить все моды", "Вернуть все файлы из _Disabled_By_S4MO обратно?")
+        if answer != QMessageBox.Yes:
+            return
+        try:
+            records = restore_all_disabled(mods_path)
+            for record in records:
+                self.database.log_action(record)
+        except Exception as exc:
+            QMessageBox.critical(self, "Восстановление", str(exc))
+            return
+        QMessageBox.information(self, "Восстановление", f"Восстановлено файлов: {len(records)}")
+        self.start_scan()
+
+    def activate_profile_categories(self, categories: list[str]) -> None:
+        if self.current_result is None:
+            QMessageBox.information(self, "Профили", "Сначала просканируйте папку Mods.")
+            return
+        mods_path = self._ensure_mods_path()
+        if mods_path is None:
+            return
+        active_categories = set(categories)
+        active = {self._original_mod_path(file) for file in self.current_result.files if file.category in active_categories}
+        candidates = {self._original_mod_path(file) for file in self.current_result.files}
+        answer = QMessageBox.question(
+            self,
+            "Активировать профиль",
+            f"Оставить активными категории: {', '.join(categories)}?\nОстальные файлы будут перемещены в _Disabled_By_S4MO.",
+        )
+        if answer != QMessageBox.Yes:
+            return
+        self._apply_active_subset(mods_path, active, candidates, "Профиль применён")
+
+    def apply_fifty_split(self, active_paths: list[str], candidate_paths: list[str]) -> None:
+        mods_path = self._ensure_mods_path()
+        if mods_path is None:
+            return
+        answer = QMessageBox.question(
+            self,
+            "Применить 50/50 шаг",
+            "Активная группа будет возвращена в Mods, остальные кандидаты будут отключены. Продолжить?",
+        )
+        if answer != QMessageBox.Yes:
+            return
+        self._apply_active_subset(
+            mods_path,
+            {Path(path) for path in active_paths},
+            {Path(path) for path in candidate_paths},
+            "Шаг 50/50 применён",
+        )
+
+    def _apply_active_subset(self, mods_path: Path, active: set[Path], candidates: set[Path], title: str) -> None:
+        try:
+            records = set_active_subset(mods_path, active, candidates)
+            for record in records:
+                self.database.log_action(record)
+        except Exception as exc:
+            QMessageBox.critical(self, title, str(exc))
+            return
+        QMessageBox.information(self, title, f"Перемещено файлов: {len(records)}")
+        self.start_scan()
+
+    def _original_mod_path(self, file: ModFile) -> Path:
+        if self.current_result is None or not file.is_disabled:
+            return file.path
+        parts = Path(file.relative_path).parts
+        if parts and parts[0].lower() == DISABLED_FOLDER_NAME.lower():
+            return self.current_result.mods_path.joinpath(*parts[1:])
+        return file.path
 
     def create_backup(self) -> None:
         mods_path = self._ensure_mods_path()
@@ -302,6 +433,11 @@ class MainWindow(QMainWindow):
 
     def open_folder(self, folder: str) -> None:
         path = Path(folder)
+        if path.exists():
+            os.startfile(path)
+
+    def open_file(self, file_path: str) -> None:
+        path = Path(file_path)
         if path.exists():
             os.startfile(path)
 

@@ -15,11 +15,18 @@ from s4mo.utils import format_datetime, format_size
 
 class CrashHelperPage(QWidget):
     open_folder_requested = Signal(str)
+    disable_suspicious_requested = Signal(list)
+    fifty_requested = Signal()
+    clean_cache_requested = Signal()
+    backup_requested = Signal()
+    open_error_requested = Signal(str)
 
     def __init__(self) -> None:
         super().__init__()
         self.result: ScanResult | None = None
         self.sims4_path: Path | None = None
+        self.suspicious_paths: list[str] = []
+        self.exception_paths: list[str] = []
         self._build()
 
     def _build(self) -> None:
@@ -59,13 +66,18 @@ class CrashHelperPage(QWidget):
         analyze_button = make_button("Разобрать ошибки", primary=True)
         analyze_button.clicked.connect(self.analyze)
         right_layout.addWidget(analyze_button)
-        for title, subtitle in (
-            ("Отключить подозрительные", "После ручного выбора файлов"),
-            ("Запустить 50/50", "Сузить проблемную группу"),
-            ("Очистить localthumbcache", "Удалить кэш миниатюр игры"),
-            ("Сделать backup", "Создать резервную копию Mods"),
-        ):
-            right_layout.addWidget(ActionRow(title, subtitle))
+        disable_row = ActionRow("Отключить подозрительные", "Переместить найденные моды в Disabled")
+        disable_row.button.clicked.connect(lambda: self.disable_suspicious_requested.emit(self.suspicious_paths))
+        fifty_row = ActionRow("Запустить 50/50", "Сузить проблемную группу")
+        fifty_row.button.clicked.connect(self.fifty_requested.emit)
+        cache_row = ActionRow("Очистить localthumbcache", "Удалить кэш миниатюр игры")
+        cache_row.button.clicked.connect(self.clean_cache_requested.emit)
+        backup_row = ActionRow("Сделать backup", "Создать резервную копию Mods")
+        backup_row.button.clicked.connect(self.backup_requested.emit)
+        open_row = ActionRow("Открыть файл ошибки", "Просмотреть детали crash-лога")
+        open_row.button.clicked.connect(self._open_first_exception)
+        for row in (disable_row, fifty_row, cache_row, backup_row, open_row):
+            right_layout.addWidget(row)
         right_layout.addStretch()
         content.addWidget(right, 1)
         root.addLayout(content)
@@ -94,6 +106,7 @@ class CrashHelperPage(QWidget):
             self.banner_hint.setText("Укажите путь в настройках или выберите папку Mods.")
             return
         exceptions = find_exception_files(self.sims4_path)
+        self.exception_paths = [str(exception.path) for exception in exceptions]
         self.exceptions_table.setRowCount(len(exceptions))
         for row, exception_file in enumerate(exceptions):
             values = [
@@ -108,6 +121,7 @@ class CrashHelperPage(QWidget):
 
         mods = self.result.files if self.result is not None else tuple()
         analysis = analyze_crash(exceptions, mods)
+        self.suspicious_paths = [str(file.path) for file in analysis.suspicious_mods]
         if exceptions:
             self.banner_title.setText("Обнаружена ошибка после последнего запуска.")
             self.banner_hint.setText(analysis.problem_type)
@@ -122,3 +136,7 @@ class CrashHelperPage(QWidget):
                 self.mods_table.setItem(row, column, QTableWidgetItem(value))
         self.mods_table.resizeColumnsToContents()
         self.recommendation_label.setText("\n".join(build_recommendations(analysis)))
+
+    def _open_first_exception(self) -> None:
+        if self.exception_paths:
+            self.open_error_requested.emit(self.exception_paths[0])

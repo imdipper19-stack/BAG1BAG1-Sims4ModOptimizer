@@ -12,8 +12,11 @@ Windows desktop MVP for inspecting and safely managing a The Sims 4 `Mods` folde
 - Show heavy files and heavy categories.
 - Move files safely into `_Disabled_By_S4MO` instead of deleting them.
 - Restore disabled files through the action log.
+- Apply category profiles by safely moving inactive files into quarantine.
+- Run a practical 50/50 flow and apply each active/inactive split to the Mods folder.
 - Clean `localthumbcache.package` or temporary cache files.
 - Read basic crash files such as `lastException.txt`, `lastUIException.txt`, and `lastCrash.txt`.
+- Sidebar promo art and author link: [@BAG1BAG1](https://t.me/BAG1BAG1).
 
 ## Run
 
@@ -33,7 +36,7 @@ If Python 3.12 is not installed, install it first or adjust the `py -3.12` comma
 
 ```powershell
 python -m pip install pyinstaller
-pyinstaller --name "Sims 4 Mod Optimizer" --windowed --onefile -m s4mo.app
+pyinstaller --name "Sims 4 Mod Optimizer" --windowed --onefile --add-data "s4mo/assets/sidebar_sims_group.png;s4mo/assets" -m s4mo.app
 ```
 
 ## Safety Rules

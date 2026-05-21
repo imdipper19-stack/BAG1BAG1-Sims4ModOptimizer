@@ -141,6 +141,27 @@ class Database:
                 ).fetchall()
             )
 
+    def rollback_actions(self, limit: int = 25) -> list[sqlite3.Row]:
+        with self.connect() as connection:
+            return list(
+                connection.execute(
+                    """
+                    SELECT * FROM actions_log
+                    WHERE action_type = 'disable_file' AND rollback_available = 1
+                    ORDER BY id DESC
+                    LIMIT ?
+                    """,
+                    (limit,),
+                ).fetchall()
+            )
+
+    def set_rollback_available(self, action_id: int, available: bool) -> None:
+        with self.connect() as connection:
+            connection.execute(
+                "UPDATE actions_log SET rollback_available = ? WHERE id = ?",
+                (int(available), action_id),
+            )
+
     def create_profile(self, name: str) -> int:
         from datetime import datetime
 
@@ -150,6 +171,23 @@ class Database:
                 (name, format_datetime(datetime.now())),
             )
             return int(cursor.lastrowid)
+
+    def replace_profile_items(self, profile_id: int, items: list[tuple[str, bool]]) -> None:
+        with self.connect() as connection:
+            connection.execute("DELETE FROM profile_items WHERE profile_id = ?", (profile_id,))
+            connection.executemany(
+                "INSERT INTO profile_items (profile_id, file_path, should_be_active) VALUES (?, ?, ?)",
+                [(profile_id, file_path, int(active)) for file_path, active in items],
+            )
+
+    def profile_items(self, profile_id: int) -> list[sqlite3.Row]:
+        with self.connect() as connection:
+            return list(
+                connection.execute(
+                    "SELECT * FROM profile_items WHERE profile_id = ? ORDER BY file_path",
+                    (profile_id,),
+                ).fetchall()
+            )
 
     def profiles(self) -> list[sqlite3.Row]:
         with self.connect() as connection:

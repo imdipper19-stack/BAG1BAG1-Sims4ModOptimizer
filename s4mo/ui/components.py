@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QPoint, Qt
 from PySide6.QtGui import QColor, QPainter, QPolygon
 from PySide6.QtWidgets import (
     QFrame,
@@ -77,7 +77,7 @@ class Header(QWidget):
 
 
 class ActionRow(Card):
-    def __init__(self, title: str, subtitle: str, button_text: str = ">") -> None:
+    def __init__(self, title: str, subtitle: str, button_text: str = "›") -> None:
         super().__init__()
         layout = QHBoxLayout(self)
         layout.setContentsMargins(16, 12, 16, 12)
@@ -93,8 +93,8 @@ class ActionRow(Card):
         text_box.addWidget(subtitle_label)
 
         button = QPushButton(button_text)
-        button.setObjectName("SecondaryButton")
-        button.setFixedWidth(44)
+        button.setObjectName("IconButton")
+        button.setFixedWidth(38)
 
         layout.addLayout(text_box)
         layout.addStretch()
@@ -115,17 +115,17 @@ class PlumbobLogo(QWidget):
         middle = 48
         bottom = 91
 
-        left = QPolygon([(center_x, top), (12, middle), (center_x, bottom)])
-        right = QPolygon([(center_x, top), (64, middle), (center_x, bottom)])
+        left = QPolygon([QPoint(center_x, top), QPoint(12, middle), QPoint(center_x, bottom)])
+        right = QPolygon([QPoint(center_x, top), QPoint(64, middle), QPoint(center_x, bottom)])
         painter.setPen(Qt.NoPen)
         painter.setBrush(QColor("#8ee63f"))
         painter.drawPolygon(left)
         painter.setBrush(QColor("#32b845"))
         painter.drawPolygon(right)
         painter.setBrush(QColor("#d4ff70"))
-        painter.drawPolygon(QPolygon([(center_x, top), (28, middle), (center_x, 35)]))
+        painter.drawPolygon(QPolygon([QPoint(center_x, top), QPoint(28, middle), QPoint(center_x, 35)]))
         painter.setBrush(QColor("#0c8f39"))
-        painter.drawPolygon(QPolygon([(center_x, bottom), (28, middle), (center_x, 61)]))
+        painter.drawPolygon(QPolygon([QPoint(center_x, bottom), QPoint(28, middle), QPoint(center_x, 61)]))
 
 
 class SectionTitle(QLabel):

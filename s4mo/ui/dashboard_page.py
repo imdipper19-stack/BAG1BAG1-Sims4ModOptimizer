@@ -15,6 +15,9 @@ class DashboardPage(QWidget):
     backup_requested = Signal()
     cache_requested = Signal()
     crash_helper_requested = Signal()
+    profiles_requested = Signal()
+    fifty_requested = Signal()
+    restore_requested = Signal()
 
     def __init__(self) -> None:
         super().__init__()
@@ -84,8 +87,11 @@ class DashboardPage(QWidget):
             ("Проверить Mods", "Полная проверка папки Mods", self.scan_requested),
             ("Найти дубликаты", "Показать точные и похожие копии", self.duplicates_requested),
             ("Найти конфликты", "Найти простые конфликтные признаки", self.conflicts_requested),
+            ("Создать профиль", "Собрать набор категорий", self.profiles_requested),
+            ("Запустить 50/50 поиск", "Пошагово найти проблемный мод", self.fifty_requested),
             ("Сделать backup", "Создать резервную копию Mods", self.backup_requested),
             ("Очистить кэш", "Удалить кэш после изменений", self.cache_requested),
+            ("Вернуть последнее", "Откатить последнее отключение", self.restore_requested),
             ("Помощник после вылета", "Разобрать lastException/lastCrash", self.crash_helper_requested),
         ]
         for title, subtitle, signal in actions:

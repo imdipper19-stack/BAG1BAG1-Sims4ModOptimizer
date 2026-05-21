@@ -5,6 +5,7 @@ import unittest
 from pathlib import Path
 
 from s4mo.actions.disable_file import disable_file
+from s4mo.actions.file_state import restore_all_disabled, set_active_subset
 from s4mo.actions.restore_file import restore_file
 from s4mo.scanner.category_detector import detect_category, detect_risk_level
 from s4mo.scanner.duplicate_finder import normalize_duplicate_name
@@ -52,6 +53,25 @@ class ScannerLogicTests(unittest.TestCase):
             self.assertTrue(record.new_path.exists())
             restore = restore_file(mods, record.new_path, record.original_path)
             self.assertTrue(restore.new_path.exists())
+
+    def test_set_active_subset_and_restore_all(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            mods = Path(temp_dir) / "Mods"
+            mods.mkdir()
+            keep = mods / "keep.package"
+            disable = mods / "disable.package"
+            keep.write_bytes(b"keep")
+            disable.write_bytes(b"disable")
+
+            records = set_active_subset(mods, {keep}, {keep, disable})
+            self.assertEqual(len(records), 1)
+            self.assertTrue(keep.exists())
+            self.assertFalse(disable.exists())
+            self.assertTrue((mods / "_Disabled_By_S4MO" / "disable.package").exists())
+
+            restored = restore_all_disabled(mods)
+            self.assertEqual(len(restored), 1)
+            self.assertTrue(disable.exists())
 
 
 if __name__ == "__main__":

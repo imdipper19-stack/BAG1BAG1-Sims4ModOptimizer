@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QProgressBar, QVBoxLayout, QWidget
 
 from s4mo.models import ModFile, ScanResult
@@ -20,6 +21,8 @@ class FiftyFiftySession:
 
 
 class FiftyFiftyPage(QWidget):
+    apply_split_requested = Signal(list, list)
+
     def __init__(self) -> None:
         super().__init__()
         self.result: ScanResult | None = None
@@ -56,14 +59,16 @@ class FiftyFiftyPage(QWidget):
 
         buttons = QHBoxLayout()
         start = make_button("Начать 50/50", primary=True)
+        apply = make_button("Применить текущий шаг")
         works = make_button("Игра работает")
         crashes = make_button("Игра вылетает", danger=True)
         bugs = make_button("Есть баги")
         start.clicked.connect(self.start_session)
+        apply.clicked.connect(self.apply_current_split)
         works.clicked.connect(lambda: self.answer(active_has_problem=False))
         crashes.clicked.connect(lambda: self.answer(active_has_problem=True))
         bugs.clicked.connect(lambda: self.answer(active_has_problem=True))
-        for button in (start, works, crashes, bugs):
+        for button in (start, apply, works, crashes, bugs):
             buttons.addWidget(button)
         buttons.addStretch()
         layout.addLayout(buttons)
@@ -106,6 +111,16 @@ class FiftyFiftyPage(QWidget):
         self.session.candidates = active if active_has_problem else disabled
         self.session.step += 1
         self._render_session()
+
+    def apply_current_split(self) -> None:
+        if self.session is None:
+            self.hint_label.setText("Сначала начните 50/50 поиск.")
+            return
+        active, _disabled = self.session.split()
+        self.apply_split_requested.emit(
+            [str(file.path) for file in active],
+            [str(file.path) for file in self.session.candidates],
+        )
 
     def _render_session(self) -> None:
         if self.session is None:
