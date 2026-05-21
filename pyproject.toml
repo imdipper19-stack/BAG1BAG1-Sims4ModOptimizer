@@ -1,0 +1,16 @@
+[project]
+name = "sims4-mod-optimizer"
+version = "0.1.0"
+description = "A Windows desktop tool for checking, optimizing, and safely managing The Sims 4 Mods folder."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "PySide6>=6.7",
+]
+
+[project.scripts]
+s4mo = "s4mo.app:main"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

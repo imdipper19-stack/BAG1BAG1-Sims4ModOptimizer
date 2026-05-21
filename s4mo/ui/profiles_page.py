@@ -1,0 +1,93 @@
+from __future__ import annotations
+
+from PySide6.QtWidgets import QCheckBox, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QVBoxLayout, QWidget
+
+from s4mo.actions.profile_manager import plan_profile
+from s4mo.database import Database
+from s4mo.models import ScanResult
+from s4mo.ui.components import Card, Header, SectionTitle, make_button
+
+
+PROFILE_CATEGORIES = ("Hair", "Clothes", "Shoes", "Makeup", "Skin", "BuildBuy", "Gameplay", "Traits", "Careers", "UI", "Script Mods", "Overrides")
+
+
+class ProfilesPage(QWidget):
+    def __init__(self, database: Database) -> None:
+        super().__init__()
+        self.database = database
+        self.result: ScanResult | None = None
+        self.checkboxes: dict[str, QCheckBox] = {}
+        self._build()
+
+    def _build(self) -> None:
+        root = QVBoxLayout(self)
+        root.setContentsMargins(28, 24, 28, 24)
+        root.setSpacing(18)
+        root.addWidget(Header("Профили", "Создавайте наборы категорий для CAS, BuildBuy, безопасного запуска и тестов после патча."))
+
+        card = Card()
+        layout = QVBoxLayout(card)
+        layout.setContentsMargins(20, 18, 20, 18)
+        layout.setSpacing(14)
+        layout.addWidget(SectionTitle("Создать профиль"))
+        self.name_input = QLineEdit()
+        self.name_input.setPlaceholderText("Например: Только CAS")
+        layout.addWidget(self.name_input)
+        grid = QGridLayout()
+        for index, category in enumerate(PROFILE_CATEGORIES):
+            checkbox = QCheckBox(category)
+            checkbox.setChecked(category in {"Hair", "Clothes", "Shoes", "Makeup", "Skin"})
+            self.checkboxes[category] = checkbox
+            grid.addWidget(checkbox, index // 4, index % 4)
+        layout.addLayout(grid)
+
+        actions = QHBoxLayout()
+        create_button = make_button("Создать профиль", primary=True)
+        create_button.clicked.connect(self._create_profile)
+        preview_button = make_button("Посчитать план")
+        preview_button.clicked.connect(self._preview_plan)
+        actions.addWidget(create_button)
+        actions.addWidget(preview_button)
+        actions.addStretch()
+        layout.addLayout(actions)
+
+        self.summary = QLabel("Выберите категории и нажмите «Посчитать план».")
+        self.summary.setWordWrap(True)
+        self.summary.setStyleSheet("color: #667085; background: transparent;")
+        layout.addWidget(self.summary)
+        root.addWidget(card)
+
+        self.profiles_label = QLabel()
+        self.profiles_label.setStyleSheet("color: #344054;")
+        root.addWidget(self.profiles_label)
+        root.addStretch()
+        self._refresh_profiles()
+
+    def set_result(self, result: ScanResult) -> None:
+        self.result = result
+
+    def _active_categories(self) -> tuple[str, ...]:
+        return tuple(category for category, checkbox in self.checkboxes.items() if checkbox.isChecked())
+
+    def _create_profile(self) -> None:
+        name = self.name_input.text().strip() or "Новый профиль"
+        self.database.create_profile(name)
+        self.name_input.clear()
+        self._refresh_profiles()
+
+    def _preview_plan(self) -> None:
+        if self.result is None:
+            self.summary.setText("Сначала просканируйте папку Mods.")
+            return
+        plan = plan_profile(self.name_input.text().strip() or "Профиль", self.result.files, self._active_categories())
+        self.summary.setText(
+            f"Профиль «{plan.name}»: активно {len(plan.active_files)} файлов, "
+            f"будет отключено {len(plan.files_to_disable)} файлов. Массовое применение добавим после подтверждения backup."
+        )
+
+    def _refresh_profiles(self) -> None:
+        profiles = self.database.profiles()
+        if not profiles:
+            self.profiles_label.setText("Профилей пока нет.")
+            return
+        self.profiles_label.setText("Созданные профили: " + ", ".join(row["name"] for row in profiles[:8]))

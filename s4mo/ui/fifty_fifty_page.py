@@ -1,0 +1,140 @@
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QProgressBar, QVBoxLayout, QWidget
+
+from s4mo.models import ModFile, ScanResult
+from s4mo.ui.components import Card, Header, SectionTitle, make_button
+
+
+@dataclass
+class FiftyFiftySession:
+    candidates: list[ModFile]
+    step: int = 1
+    max_steps: int = 1
+
+    def split(self) -> tuple[list[ModFile], list[ModFile]]:
+        middle = max(1, len(self.candidates) // 2)
+        return self.candidates[:middle], self.candidates[middle:]
+
+
+class FiftyFiftyPage(QWidget):
+    def __init__(self) -> None:
+        super().__init__()
+        self.result: ScanResult | None = None
+        self.session: FiftyFiftySession | None = None
+        self._build()
+
+    def _build(self) -> None:
+        root = QVBoxLayout(self)
+        root.setContentsMargins(28, 24, 28, 24)
+        root.setSpacing(18)
+        root.addWidget(Header("50/50 поиск", "Пошагово сузьте список файлов, которые вызывают вылет или баги."))
+
+        card = Card()
+        layout = QVBoxLayout(card)
+        layout.setContentsMargins(20, 18, 20, 18)
+        layout.setSpacing(16)
+        self.step_label = QLabel("Поиск ещё не начат.")
+        self.step_label.setStyleSheet("font-size: 20px; font-weight: 800; background: transparent;")
+        self.hint_label = QLabel("После сканирования нажмите «Начать 50/50».")
+        self.hint_label.setStyleSheet("color: #667085; background: transparent;")
+        self.progress = QProgressBar()
+        self.progress.setRange(0, 100)
+        self.progress.setValue(0)
+        layout.addWidget(self.step_label)
+        layout.addWidget(self.hint_label)
+        layout.addWidget(self.progress)
+
+        groups = QHBoxLayout()
+        self.active_label = GroupCard("Активная группа", "0 файлов", "#2da44e")
+        self.disabled_label = GroupCard("Отключённая группа", "0 файлов", "#ef4444")
+        groups.addWidget(self.active_label)
+        groups.addWidget(self.disabled_label)
+        layout.addLayout(groups)
+
+        buttons = QHBoxLayout()
+        start = make_button("Начать 50/50", primary=True)
+        works = make_button("Игра работает")
+        crashes = make_button("Игра вылетает", danger=True)
+        bugs = make_button("Есть баги")
+        start.clicked.connect(self.start_session)
+        works.clicked.connect(lambda: self.answer(active_has_problem=False))
+        crashes.clicked.connect(lambda: self.answer(active_has_problem=True))
+        bugs.clicked.connect(lambda: self.answer(active_has_problem=True))
+        for button in (start, works, crashes, bugs):
+            buttons.addWidget(button)
+        buttons.addStretch()
+        layout.addLayout(buttons)
+        root.addWidget(card)
+
+        self.result_card = Card()
+        result_layout = QVBoxLayout(self.result_card)
+        result_layout.setContentsMargins(20, 18, 20, 18)
+        result_layout.addWidget(SectionTitle("Вероятные проблемные файлы"))
+        self.result_label = QLabel("Пока список пуст.")
+        self.result_label.setWordWrap(True)
+        self.result_label.setStyleSheet("color: #667085; background: transparent;")
+        result_layout.addWidget(self.result_label)
+        root.addWidget(self.result_card, 1)
+
+    def set_result(self, result: ScanResult) -> None:
+        self.result = result
+        self.session = None
+        self.step_label.setText("Готово к запуску 50/50.")
+        self.hint_label.setText(f"Доступно файлов для поиска: {len(result.files)}.")
+        self.progress.setValue(0)
+
+    def start_session(self) -> None:
+        if self.result is None or not self.result.files:
+            self.hint_label.setText("Сначала просканируйте папку Mods.")
+            return
+        candidates = [file for file in self.result.files if not file.is_disabled]
+        max_steps = 1
+        count = len(candidates)
+        while count > 8:
+            count = count // 2
+            max_steps += 1
+        self.session = FiftyFiftySession(candidates=candidates, max_steps=max_steps)
+        self._render_session()
+
+    def answer(self, active_has_problem: bool) -> None:
+        if self.session is None:
+            return
+        active, disabled = self.session.split()
+        self.session.candidates = active if active_has_problem else disabled
+        self.session.step += 1
+        self._render_session()
+
+    def _render_session(self) -> None:
+        if self.session is None:
+            return
+        active, disabled = self.session.split()
+        self.step_label.setText(f"Шаг {self.session.step} из {self.session.max_steps}")
+        self.hint_label.setText("Запустите игру и выберите результат проверки активной группы.")
+        self.active_label.set_value(f"{len(active)} файлов")
+        self.disabled_label.set_value(f"{len(disabled)} файлов")
+        value = min(100, int(self.session.step / max(self.session.max_steps, 1) * 100))
+        self.progress.setValue(value)
+        suspects = self.session.candidates
+        if len(suspects) <= 8 or self.session.step > self.session.max_steps:
+            self.result_label.setText("\n".join(file.relative_path for file in suspects[:12]) or "Список пуст.")
+        else:
+            self.result_label.setText(f"Осталось кандидатов: {len(suspects)}.")
+
+
+class GroupCard(Card):
+    def __init__(self, title: str, value: str, color: str) -> None:
+        super().__init__()
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(20, 18, 20, 18)
+        title_label = QLabel(title)
+        title_label.setStyleSheet(f"font-weight: 800; color: {color}; background: transparent;")
+        self.value = QLabel(value)
+        self.value.setStyleSheet("font-size: 26px; font-weight: 800; background: transparent;")
+        layout.addWidget(title_label)
+        layout.addWidget(self.value)
+
+    def set_value(self, value: str) -> None:
+        self.value.setText(value)
