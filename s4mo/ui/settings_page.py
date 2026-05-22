@@ -11,6 +11,7 @@ from s4mo.ui.components import Card, Header, make_button
 
 class SettingsPage(QWidget):
     config_saved = Signal(object)
+    open_logs_requested = Signal()
 
     def __init__(self, config: AppConfig) -> None:
         super().__init__()
@@ -62,7 +63,10 @@ class SettingsPage(QWidget):
 
         save_button = make_button("Сохранить настройки", primary=True)
         save_button.clicked.connect(self._save)
+        logs_button = make_button("Открыть папку логов")
+        logs_button.clicked.connect(self.open_logs_requested.emit)
         layout.addWidget(save_button)
+        layout.addWidget(logs_button)
         root.addWidget(card)
         root.addStretch()
 

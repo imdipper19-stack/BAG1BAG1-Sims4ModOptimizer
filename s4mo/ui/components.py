@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from PySide6.QtCore import QPoint, Qt
-from PySide6.QtGui import QColor, QPainter, QPolygon
+from PySide6.QtCore import QPoint, QRectF, Qt
+from PySide6.QtGui import QColor, QPainter, QPen, QPolygon
 from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
@@ -19,6 +19,7 @@ def clear_layout(layout) -> None:
         widget = item.widget()
         child_layout = item.layout()
         if widget is not None:
+            widget.setParent(None)
             widget.deleteLater()
         elif child_layout is not None:
             clear_layout(child_layout)
@@ -32,16 +33,20 @@ class Card(QFrame):
 
 
 class MetricCard(Card):
-    def __init__(self, label: str, value: str = "0", hint: str = "", accent: str = "#1264f5") -> None:
+    def __init__(
+        self,
+        label: str,
+        value: str = "0",
+        hint: str = "",
+        accent: str = "#1264f5",
+        icon: str = "folder",
+    ) -> None:
         super().__init__()
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(20, 18, 20, 18)
-        layout.setSpacing(7)
+        layout.setContentsMargins(13, 12, 13, 12)
+        layout.setSpacing(4)
 
-        chip = QLabel()
-        chip.setFixedSize(38, 38)
-        chip.setStyleSheet(f"background: {accent}22; border-radius: 8px;")
-        layout.addWidget(chip)
+        layout.addWidget(BadgeIcon(accent, icon))
 
         self.label = QLabel(label)
         self.label.setObjectName("MetricLabel")
@@ -58,6 +63,98 @@ class MetricCard(Card):
         self.value.setText(value)
         if hint is not None:
             self.hint.setText(hint)
+
+
+class BadgeIcon(QWidget):
+    def __init__(self, color: str, icon: str) -> None:
+        super().__init__()
+        self.color = QColor(color)
+        self.icon = icon
+        self.setFixedSize(36, 36)
+
+    def paintEvent(self, event) -> None:
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.Antialiasing)
+        bg = QColor(self.color)
+        bg.setAlpha(34)
+        painter.setPen(Qt.NoPen)
+        painter.setBrush(bg)
+        painter.drawRoundedRect(QRectF(0, 0, 36, 36), 9, 9)
+
+        pen = QPen(self.color, 2.5, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin)
+        painter.setPen(pen)
+        painter.setBrush(Qt.NoBrush)
+
+        if self.icon == "folder":
+            painter.drawRoundedRect(QRectF(8, 14, 20, 13), 3, 3)
+            painter.drawLine(10, 14, 15, 10)
+            painter.drawLine(15, 10, 21, 10)
+            painter.drawLine(21, 10, 25, 14)
+        elif self.icon == "drive":
+            painter.drawRoundedRect(QRectF(9, 9, 18, 18), 4, 4)
+            painter.drawLine(12, 22, 24, 22)
+            painter.drawPoint(23, 14)
+        elif self.icon == "duplicate":
+            painter.drawRoundedRect(QRectF(13, 8, 13, 17), 3, 3)
+            painter.drawRoundedRect(QRectF(8, 13, 13, 17), 3, 3)
+            painter.drawLine(15, 16, 15, 26)
+            painter.drawLine(11, 21, 19, 21)
+        elif self.icon == "code":
+            painter.setFont(self.font())
+            painter.drawText(QRectF(4, 6, 28, 24), Qt.AlignCenter, "</>")
+        elif self.icon == "warning":
+            triangle = QPolygon([QPoint(18, 7), QPoint(29, 28), QPoint(7, 28)])
+            painter.drawPolygon(triangle)
+            painter.drawLine(18, 14, 18, 22)
+            painter.drawPoint(18, 25)
+        else:
+            painter.drawEllipse(QRectF(14, 14, 16, 16))
+
+
+class MacTitleBar(QWidget):
+    def __init__(self, title: str = "Sims 4 Mod Optimizer") -> None:
+        super().__init__()
+        self.setObjectName("MacTitleBar")
+        self.setFixedHeight(42)
+        self._drag_offset: QPoint | None = None
+
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(18, 0, 18, 0)
+        layout.setSpacing(8)
+
+        self.close_button = self._dot("#ff5f57")
+        self.minimize_button = self._dot("#ffbd2e")
+        self.maximize_button = self._dot("#28c840")
+        layout.addWidget(self.close_button)
+        layout.addWidget(self.minimize_button)
+        layout.addWidget(self.maximize_button)
+        layout.addStretch()
+
+        label = QLabel(title)
+        label.setObjectName("MacTitle")
+        layout.addWidget(label)
+        layout.addStretch()
+
+    def _dot(self, color: str) -> QPushButton:
+        button = QPushButton()
+        button.setObjectName("MacDot")
+        button.setFixedSize(14, 14)
+        button.setStyleSheet(f"#MacDot {{ background: {color}; border-radius: 7px; border: 1px solid {color}; }}")
+        button.setCursor(Qt.PointingHandCursor)
+        return button
+
+    def mousePressEvent(self, event) -> None:
+        if event.button() == Qt.LeftButton:
+            self._drag_offset = event.globalPosition().toPoint() - self.window().frameGeometry().topLeft()
+            event.accept()
+
+    def mouseMoveEvent(self, event) -> None:
+        if self._drag_offset is not None and event.buttons() & Qt.LeftButton:
+            self.window().move(event.globalPosition().toPoint() - self._drag_offset)
+            event.accept()
+
+    def mouseReleaseEvent(self, event) -> None:
+        self._drag_offset = None
 
 
 class Header(QWidget):
@@ -79,22 +176,26 @@ class Header(QWidget):
 class ActionRow(Card):
     def __init__(self, title: str, subtitle: str, button_text: str = "›") -> None:
         super().__init__()
+        self.setMinimumHeight(56)
         layout = QHBoxLayout(self)
         layout.setContentsMargins(16, 12, 16, 12)
         layout.setSpacing(12)
 
         text_box = QVBoxLayout()
+        text_box.setContentsMargins(0, 0, 0, 0)
         text_box.setSpacing(2)
         title_label = QLabel(title)
+        title_label.setWordWrap(True)
         title_label.setStyleSheet("font-weight: 800; background: transparent;")
         subtitle_label = QLabel(subtitle)
+        subtitle_label.setWordWrap(True)
         subtitle_label.setStyleSheet("color: #667085; font-size: 12px; background: transparent;")
         text_box.addWidget(title_label)
         text_box.addWidget(subtitle_label)
 
         button = QPushButton(button_text)
         button.setObjectName("IconButton")
-        button.setFixedWidth(38)
+        button.setFixedSize(38, 32)
 
         layout.addLayout(text_box)
         layout.addStretch()
@@ -105,27 +206,27 @@ class ActionRow(Card):
 class PlumbobLogo(QWidget):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
-        self.setFixedSize(76, 96)
+        self.setFixedSize(46, 58)
 
     def paintEvent(self, event) -> None:
         painter = QPainter(self)
         painter.setRenderHint(QPainter.Antialiasing)
         center_x = self.width() // 2
-        top = 5
-        middle = 48
-        bottom = 91
+        top = 4
+        middle = 29
+        bottom = 55
 
-        left = QPolygon([QPoint(center_x, top), QPoint(12, middle), QPoint(center_x, bottom)])
-        right = QPolygon([QPoint(center_x, top), QPoint(64, middle), QPoint(center_x, bottom)])
+        left = QPolygon([QPoint(center_x, top), QPoint(7, middle), QPoint(center_x, bottom)])
+        right = QPolygon([QPoint(center_x, top), QPoint(39, middle), QPoint(center_x, bottom)])
         painter.setPen(Qt.NoPen)
         painter.setBrush(QColor("#8ee63f"))
         painter.drawPolygon(left)
         painter.setBrush(QColor("#32b845"))
         painter.drawPolygon(right)
         painter.setBrush(QColor("#d4ff70"))
-        painter.drawPolygon(QPolygon([QPoint(center_x, top), QPoint(28, middle), QPoint(center_x, 35)]))
+        painter.drawPolygon(QPolygon([QPoint(center_x, top), QPoint(17, middle), QPoint(center_x, 21)]))
         painter.setBrush(QColor("#0c8f39"))
-        painter.drawPolygon(QPolygon([QPoint(center_x, bottom), QPoint(28, middle), QPoint(center_x, 61)]))
+        painter.drawPolygon(QPolygon([QPoint(center_x, bottom), QPoint(17, middle), QPoint(center_x, 37)]))
 
 
 class SectionTitle(QLabel):

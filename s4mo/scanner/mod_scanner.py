@@ -4,6 +4,7 @@ import hashlib
 from collections import defaultdict
 from datetime import datetime
 from pathlib import Path
+from typing import Callable
 
 from s4mo.models import ModFile, ScanResult, ScanSummary
 from s4mo.scanner.category_detector import detect_category, detect_risk_level
@@ -13,9 +14,20 @@ from s4mo.scanner.duplicate_finder import find_duplicates
 SUPPORTED_EXTENSIONS = {".package", ".ts4script", ".zip", ".rar", ".7z", ".txt", ".json", ".cfg", ".disabled"}
 ARCHIVE_EXTENSIONS = {".zip", ".rar", ".7z"}
 DISABLED_FOLDER_NAME = "_Disabled_By_S4MO"
+ProgressCallback = Callable[[int, int, str], None]
+CancelCallback = Callable[[], bool]
 
 
-def scan_mods_folder(mods_path: Path, compute_hashes: bool = True) -> ScanResult:
+class ScanCancelled(RuntimeError):
+    pass
+
+
+def scan_mods_folder(
+    mods_path: Path,
+    compute_hashes: bool = True,
+    progress_callback: ProgressCallback | None = None,
+    cancel_callback: CancelCallback | None = None,
+) -> ScanResult:
     mods_path = mods_path.expanduser().resolve()
     if not mods_path.exists():
         raise FileNotFoundError(f"Mods folder does not exist: {mods_path}")
@@ -26,8 +38,11 @@ def scan_mods_folder(mods_path: Path, compute_hashes: bool = True) -> ScanResult
     files: list[ModFile] = []
     category_sizes: dict[str, int] = defaultdict(int)
     subfolders = 0
+    discovered: list[tuple[Path, str, object]] = []
 
+    _emit_progress(progress_callback, 0, 0, "Индексация файлов...")
     for path in mods_path.rglob("*"):
+        _raise_if_cancelled(cancel_callback)
         try:
             if path.is_dir():
                 subfolders += 1
@@ -38,13 +53,36 @@ def scan_mods_folder(mods_path: Path, compute_hashes: bool = True) -> ScanResult
             stat = path.stat()
         except OSError:
             continue
+        discovered.append((path, extension, stat))
 
+    hash_candidates: set[Path] = set()
+    if compute_hashes:
+        size_buckets: dict[int, list[Path]] = defaultdict(list)
+        for path, _extension, stat in discovered:
+            size_buckets[stat.st_size].append(path)
+        hash_candidates = {
+            path
+            for bucket in size_buckets.values()
+            if len(bucket) > 1
+            for path in bucket
+        }
+
+    total = max(len(discovered), 1)
+    hash_total = max(len(hash_candidates), 1)
+    hashed = 0
+    for index, (path, extension, stat) in enumerate(discovered, start=1):
+        _raise_if_cancelled(cancel_callback)
         relative_path = path.relative_to(mods_path).as_posix()
         category = detect_category(path, relative_path)
         risk_level = detect_risk_level(path, relative_path, category)
         is_disabled = DISABLED_FOLDER_NAME.lower() in {part.lower() for part in path.parts} or extension == ".disabled"
         suspicious_reason = _suspicious_reason(path, category, risk_level)
-        file_hash = sha256_file(path) if compute_hashes else None
+        file_hash = None
+        if path in hash_candidates:
+            hashed += 1
+            _emit_progress(progress_callback, hashed, hash_total, f"Хэширование: {path.name}")
+            _raise_if_cancelled(cancel_callback)
+            file_hash = sha256_file(path)
 
         mod_file = ModFile(
             path=path,
@@ -63,8 +101,12 @@ def scan_mods_folder(mods_path: Path, compute_hashes: bool = True) -> ScanResult
         )
         files.append(mod_file)
         category_sizes[category] += stat.st_size
+        if index % 250 == 0 or index == len(discovered):
+            _emit_progress(progress_callback, index, total, f"Сканирование: {index}/{len(discovered)}")
 
     file_tuple = tuple(sorted(files, key=lambda item: item.relative_path.lower()))
+    _emit_progress(progress_callback, total, total, "Поиск дубликатов...")
+    _raise_if_cancelled(cancel_callback)
     duplicates = find_duplicates(file_tuple) if compute_hashes else tuple()
     summary = ScanSummary(
         total_files=len(file_tuple),
@@ -86,6 +128,16 @@ def scan_mods_folder(mods_path: Path, compute_hashes: bool = True) -> ScanResult
         category_sizes=dict(sorted(category_sizes.items(), key=lambda item: item[1], reverse=True)),
         scanned_at=scanned_at,
     )
+
+
+def _emit_progress(callback: ProgressCallback | None, current: int, total: int, message: str) -> None:
+    if callback is not None:
+        callback(current, total, message)
+
+
+def _raise_if_cancelled(callback: CancelCallback | None) -> None:
+    if callback is not None and callback():
+        raise ScanCancelled("Сканирование отменено пользователем.")
 
 
 def sha256_file(path: Path, chunk_size: int = 1024 * 1024) -> str | None:

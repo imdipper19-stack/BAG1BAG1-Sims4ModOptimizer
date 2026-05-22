@@ -3,7 +3,8 @@ from __future__ import annotations
 from pathlib import Path
 
 from PySide6.QtCore import Signal
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QScrollArea, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget
 
 from s4mo.crash_helper.crash_analyzer import analyze_crash
 from s4mo.crash_helper.exception_reader import find_exception_files
@@ -17,9 +18,11 @@ class CrashHelperPage(QWidget):
     open_folder_requested = Signal(str)
     disable_suspicious_requested = Signal(list)
     fifty_requested = Signal()
+    fifty_suspicious_requested = Signal(list)
     clean_cache_requested = Signal()
     backup_requested = Signal()
     open_error_requested = Signal(str)
+    open_mods_requested = Signal()
 
     def __init__(self) -> None:
         super().__init__()
@@ -30,7 +33,14 @@ class CrashHelperPage(QWidget):
         self._build()
 
     def _build(self) -> None:
-        root = QVBoxLayout(self)
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QScrollArea.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        content_widget = QWidget()
+        root = QVBoxLayout(content_widget)
         root.setContentsMargins(28, 24, 28, 24)
         root.setSpacing(18)
         root.addWidget(Header("Помощник после вылета", "Разбор последних ошибок и рекомендаций."))
@@ -63,22 +73,34 @@ class CrashHelperPage(QWidget):
         right_layout.setContentsMargins(20, 18, 20, 18)
         right_layout.setSpacing(12)
         right_layout.addWidget(SectionTitle("Что сделать"))
+        actions_scroll = QScrollArea()
+        actions_scroll.setWidgetResizable(True)
+        actions_scroll.setFrameShape(QScrollArea.NoFrame)
+        actions_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        actions_content = QWidget()
+        actions_layout = QVBoxLayout(actions_content)
+        actions_layout.setContentsMargins(0, 0, 8, 0)
+        actions_layout.setSpacing(8)
         analyze_button = make_button("Разобрать ошибки", primary=True)
         analyze_button.clicked.connect(self.analyze)
-        right_layout.addWidget(analyze_button)
+        actions_layout.addWidget(analyze_button)
         disable_row = ActionRow("Отключить подозрительные", "Переместить найденные моды в Disabled")
         disable_row.button.clicked.connect(lambda: self.disable_suspicious_requested.emit(self.suspicious_paths))
-        fifty_row = ActionRow("Запустить 50/50", "Сузить проблемную группу")
-        fifty_row.button.clicked.connect(self.fifty_requested.emit)
+        fifty_row = ActionRow("50/50 по подозрительным", "Сузить найденную группу")
+        fifty_row.button.clicked.connect(lambda: self.fifty_suspicious_requested.emit(self.suspicious_paths))
         cache_row = ActionRow("Очистить localthumbcache", "Удалить кэш миниатюр игры")
         cache_row.button.clicked.connect(self.clean_cache_requested.emit)
         backup_row = ActionRow("Сделать backup", "Создать резервную копию Mods")
         backup_row.button.clicked.connect(self.backup_requested.emit)
         open_row = ActionRow("Открыть файл ошибки", "Просмотреть детали crash-лога")
         open_row.button.clicked.connect(self._open_first_exception)
-        for row in (disable_row, fifty_row, cache_row, backup_row, open_row):
-            right_layout.addWidget(row)
-        right_layout.addStretch()
+        mods_row = ActionRow("Открыть папку Mods", "Показать выбранную папку Mods")
+        mods_row.button.clicked.connect(self.open_mods_requested.emit)
+        for row in (disable_row, fifty_row, cache_row, backup_row, open_row, mods_row):
+            actions_layout.addWidget(row)
+        actions_layout.addStretch()
+        actions_scroll.setWidget(actions_content)
+        right_layout.addWidget(actions_scroll, 1)
         content.addWidget(right, 1)
         root.addLayout(content)
 
@@ -87,6 +109,7 @@ class CrashHelperPage(QWidget):
         table_layout.setContentsMargins(20, 18, 20, 18)
         table_layout.addWidget(SectionTitle("Подозрительные моды"))
         self.mods_table = QTableWidget(0, 4)
+        self.mods_table.setMinimumHeight(150)
         self.mods_table.setHorizontalHeaderLabels(["Мод", "Риск", "Категория", "Изменён"])
         self.mods_table.setAlternatingRowColors(True)
         table_layout.addWidget(self.mods_table)
@@ -95,6 +118,8 @@ class CrashHelperPage(QWidget):
         self.recommendation_label.setStyleSheet("color: #344054; background: transparent;")
         table_layout.addWidget(self.recommendation_label)
         root.addWidget(table_card, 1)
+        scroll.setWidget(content_widget)
+        outer.addWidget(scroll)
 
     def set_context(self, result: ScanResult | None, sims4_path: Path | None) -> None:
         self.result = result

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from PySide6.QtCore import Signal
-from PySide6.QtWidgets import QCheckBox, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QCheckBox, QComboBox, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QVBoxLayout, QWidget
 
 from s4mo.actions.profile_manager import plan_profile
 from s4mo.database import Database
@@ -14,6 +14,7 @@ PROFILE_CATEGORIES = ("Hair", "Clothes", "Shoes", "Makeup", "Skin", "BuildBuy", 
 
 class ProfilesPage(QWidget):
     activate_categories_requested = Signal(list)
+    activate_saved_profile_requested = Signal(int)
     restore_all_requested = Signal()
 
     def __init__(self, database: Database) -> None:
@@ -21,6 +22,7 @@ class ProfilesPage(QWidget):
         self.database = database
         self.result: ScanResult | None = None
         self.checkboxes: dict[str, QCheckBox] = {}
+        self.profile_combo = QComboBox()
         self._build()
 
     def _build(self) -> None:
@@ -67,9 +69,25 @@ class ProfilesPage(QWidget):
         layout.addWidget(self.summary)
         root.addWidget(card)
 
+        saved_card = Card()
+        saved_layout = QVBoxLayout(saved_card)
+        saved_layout.setContentsMargins(20, 18, 20, 18)
+        saved_layout.setSpacing(12)
+        saved_layout.addWidget(SectionTitle("Сохранённые профили"))
+        saved_layout.addWidget(self.profile_combo)
+        saved_actions = QHBoxLayout()
+        activate_saved = make_button("Активировать профиль", primary=True)
+        activate_saved.clicked.connect(self._activate_saved_profile)
+        refresh_saved = make_button("Обновить список")
+        refresh_saved.clicked.connect(self._refresh_profiles)
+        saved_actions.addWidget(activate_saved)
+        saved_actions.addWidget(refresh_saved)
+        saved_actions.addStretch()
+        saved_layout.addLayout(saved_actions)
         self.profiles_label = QLabel()
         self.profiles_label.setStyleSheet("color: #344054;")
-        root.addWidget(self.profiles_label)
+        saved_layout.addWidget(self.profiles_label)
+        root.addWidget(saved_card)
         root.addStretch()
         self._refresh_profiles()
 
@@ -104,9 +122,17 @@ class ProfilesPage(QWidget):
     def _activate_current(self) -> None:
         self.activate_categories_requested.emit(list(self._active_categories()))
 
+    def _activate_saved_profile(self) -> None:
+        profile_id = self.profile_combo.currentData()
+        if profile_id is not None:
+            self.activate_saved_profile_requested.emit(int(profile_id))
+
     def _refresh_profiles(self) -> None:
         profiles = self.database.profiles()
+        self.profile_combo.clear()
         if not profiles:
             self.profiles_label.setText("Профилей пока нет.")
             return
+        for row in profiles:
+            self.profile_combo.addItem(row["name"], int(row["id"]))
         self.profiles_label.setText("Созданные профили: " + ", ".join(row["name"] for row in profiles[:8]))

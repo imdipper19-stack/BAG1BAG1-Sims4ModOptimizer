@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from PySide6.QtCore import Signal
-from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget, QProgressBar
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QLabel, QPushButton, QScrollArea, QVBoxLayout, QWidget, QProgressBar
 
 from s4mo.models import ScanResult
 from s4mo.ui.components import ActionRow, Card, Header, MetricCard, SectionTitle, clear_layout, make_button
@@ -18,6 +18,9 @@ class DashboardPage(QWidget):
     profiles_requested = Signal()
     fifty_requested = Signal()
     restore_requested = Signal()
+    disable_heavy_requested = Signal()
+    report_requested = Signal()
+    cancel_scan_requested = Signal()
 
     def __init__(self) -> None:
         super().__init__()
@@ -27,28 +30,31 @@ class DashboardPage(QWidget):
 
     def _build(self) -> None:
         root = QVBoxLayout(self)
-        root.setContentsMargins(28, 24, 28, 24)
-        root.setSpacing(20)
+        root.setContentsMargins(16, 14, 16, 14)
+        root.setSpacing(12)
 
         top = QHBoxLayout()
         top.addWidget(Header("Добро пожаловать!", "Держите свою папку Mods в идеальном состоянии."))
         top.addStretch()
         scan_button = make_button("Проверить Mods", primary=True)
         scan_button.clicked.connect(self.scan_requested.emit)
+        cancel_button = make_button("Остановить")
+        cancel_button.clicked.connect(self.cancel_scan_requested.emit)
         top.addWidget(scan_button)
+        top.addWidget(cancel_button)
         root.addLayout(top)
 
         metrics = QGridLayout()
-        metrics.setSpacing(16)
+        metrics.setSpacing(10)
         specs = [
-            ("mods", "Найдено модов:", "0", "Всего файлов в папке", "#1264f5"),
-            ("size", "Вес папки:", "0 B", "Общий размер", "#2da44e"),
-            ("duplicates", "Дубликаты:", "0", "Групп дубликатов", "#f59f00"),
-            ("scripts", "Script mods:", "0", "Файлов скриптов", "#9b51e0"),
-            ("suspicious", "Подозрительные:", "0", "Требуют проверки", "#ef4444"),
+            ("mods", "Найдено модов:", "0", "Всего файлов в папке", "#1264f5", "folder"),
+            ("size", "Вес папки:", "0 B", "Общий размер", "#2da44e", "drive"),
+            ("duplicates", "Дубликаты:", "0", "Групп дубликатов", "#f59f00", "duplicate"),
+            ("scripts", "Script mods:", "0", "Файлов скриптов", "#9b51e0", "code"),
+            ("suspicious", "Подозрительные:", "0", "Требуют проверки", "#ef4444", "warning"),
         ]
-        for index, (key, label, value, hint, accent) in enumerate(specs):
-            card = MetricCard(label, value, hint, accent)
+        for index, (key, label, value, hint, accent, icon) in enumerate(specs):
+            card = MetricCard(label, value, hint, accent, icon)
             self.metric_cards[key] = card
             metrics.addWidget(card, 0, index)
         root.addLayout(metrics)
@@ -56,9 +62,9 @@ class DashboardPage(QWidget):
         self.warning_banner = Card()
         self.warning_banner.setObjectName("WarningBanner")
         banner_layout = QHBoxLayout(self.warning_banner)
-        banner_layout.setContentsMargins(22, 18, 22, 18)
+        banner_layout.setContentsMargins(16, 12, 16, 12)
         self.status_label = QLabel("Статус: выберите папку Mods и запустите проверку.")
-        self.status_label.setStyleSheet("font-size: 17px; font-weight: 800; background: transparent;")
+        self.status_label.setStyleSheet("font-size: 15px; font-weight: 800; background: transparent;")
         self.status_hint = QLabel("Программа не удаляет моды автоматически и показывает только возможные проблемы.")
         self.status_hint.setStyleSheet("color: #344054; background: transparent;")
         banner_text = QVBoxLayout()
@@ -69,35 +75,48 @@ class DashboardPage(QWidget):
         root.addWidget(self.warning_banner)
 
         lower = QHBoxLayout()
-        lower.setSpacing(18)
+        lower.setSpacing(12)
         categories_card = Card()
         categories_layout = QVBoxLayout(categories_card)
-        categories_layout.setContentsMargins(20, 18, 20, 18)
-        categories_layout.setSpacing(14)
+        categories_layout.setContentsMargins(14, 12, 14, 12)
+        categories_layout.setSpacing(10)
         categories_layout.addWidget(SectionTitle("Самые тяжёлые категории"))
         categories_layout.addLayout(self.category_layout)
         lower.addWidget(categories_card, 3)
 
         actions_card = Card()
         actions_layout = QVBoxLayout(actions_card)
-        actions_layout.setContentsMargins(20, 18, 20, 18)
-        actions_layout.setSpacing(10)
+        actions_layout.setContentsMargins(14, 12, 14, 12)
+        actions_layout.setSpacing(8)
         actions_layout.addWidget(SectionTitle("Быстрые действия"))
+        actions_scroll = QScrollArea()
+        actions_scroll.setWidgetResizable(True)
+        actions_scroll.setFrameShape(QScrollArea.NoFrame)
+        actions_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        actions_content = QWidget()
+        actions_content_layout = QVBoxLayout(actions_content)
+        actions_content_layout.setContentsMargins(0, 0, 8, 0)
+        actions_content_layout.setSpacing(8)
         actions = [
             ("Проверить Mods", "Полная проверка папки Mods", self.scan_requested),
             ("Найти дубликаты", "Показать точные и похожие копии", self.duplicates_requested),
             ("Найти конфликты", "Найти простые конфликтные признаки", self.conflicts_requested),
             ("Создать профиль", "Собрать набор категорий", self.profiles_requested),
             ("Запустить 50/50 поиск", "Пошагово найти проблемный мод", self.fifty_requested),
+            ("Отключить тяжёлые CC", "Переместить крупные low-risk package", self.disable_heavy_requested),
             ("Сделать backup", "Создать резервную копию Mods", self.backup_requested),
             ("Очистить кэш", "Удалить кэш после изменений", self.cache_requested),
             ("Вернуть последнее", "Откатить последнее отключение", self.restore_requested),
+            ("Сохранить отчёт", "Экспортировать базовый отчёт", self.report_requested),
             ("Помощник после вылета", "Разобрать lastException/lastCrash", self.crash_helper_requested),
         ]
         for title, subtitle, signal in actions:
             row = ActionRow(title, subtitle)
             row.button.clicked.connect(signal.emit)
-            actions_layout.addWidget(row)
+            actions_content_layout.addWidget(row)
+        actions_content_layout.addStretch()
+        actions_scroll.setWidget(actions_content)
+        actions_layout.addWidget(actions_scroll)
         lower.addWidget(actions_card, 2)
         root.addLayout(lower, 1)
 

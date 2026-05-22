@@ -14,19 +14,30 @@ QMainWindow, #AppRoot {
     background: #f6f8fc;
 }
 
+#MacTitleBar {
+    background: #f8fafd;
+    border-bottom: 1px solid #d9e1ef;
+}
+
+#MacTitle {
+    color: #667085;
+    font-size: 12px;
+    font-weight: 700;
+}
+
 #Sidebar {
     background: #eef3fb;
     border-right: 1px solid #d9e1ef;
 }
 
 #SidebarTitle {
-    font-size: 24px;
+    font-size: 18px;
     font-weight: 800;
     color: #08236a;
 }
 
 #SidebarSubtitle {
-    font-size: 12px;
+    font-size: 11px;
     color: #287a42;
     background: #e9f8ef;
     border: 1px solid #c9ecd4;
@@ -38,10 +49,11 @@ QMainWindow, #AppRoot {
     text-align: left;
     border: 0;
     border-radius: 8px;
-    padding: 12px 16px;
+    padding: 8px 12px;
     background: transparent;
     color: #344054;
     font-weight: 600;
+    font-size: 13px;
 }
 
 #NavButton:hover {
@@ -54,14 +66,14 @@ QMainWindow, #AppRoot {
 }
 
 #PageTitle {
-    font-size: 28px;
+    font-size: 22px;
     font-weight: 800;
     color: #111827;
 }
 
 #PageSubtitle {
     color: #667085;
-    font-size: 14px;
+    font-size: 13px;
 }
 
 #Card {
@@ -73,17 +85,18 @@ QMainWindow, #AppRoot {
 #MetricLabel {
     color: #344054;
     font-weight: 700;
+    padding-top: 4px;
 }
 
 #MetricValue {
     color: #101828;
-    font-size: 30px;
+    font-size: 24px;
     font-weight: 800;
 }
 
 #MetricHint {
     color: #667085;
-    font-size: 12px;
+    font-size: 11px;
 }
 
 #PrimaryButton {
@@ -91,7 +104,7 @@ QMainWindow, #AppRoot {
     color: #ffffff;
     border: 0;
     border-radius: 8px;
-    padding: 12px 18px;
+    padding: 10px 16px;
     font-weight: 800;
 }
 
@@ -186,9 +199,41 @@ QHeaderView::section {
     padding: 10px;
 }
 
+QScrollArea {
+    background: transparent;
+    border: 0;
+}
+
+QScrollBar:vertical {
+    background: transparent;
+    width: 6px;
+    margin: 0;
+}
+
+QScrollBar::handle:vertical {
+    background: #c8d3e3;
+    border-radius: 3px;
+    min-height: 32px;
+}
+
+QScrollBar::add-line:vertical,
+QScrollBar::sub-line:vertical {
+    height: 0;
+}
+
+QScrollBar::add-page:vertical,
+QScrollBar::sub-page:vertical {
+    background: transparent;
+}
+
 #Footer {
     background: #f8fafd;
     border-top: 1px solid #dde4f0;
     color: #667085;
+}
+
+#PromoImage {
+    background: #eef7ff;
+    border-radius: 8px;
 }
 """

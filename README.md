@@ -35,8 +35,7 @@ If Python 3.12 is not installed, install it first or adjust the `py -3.12` comma
 ## Build EXE
 
 ```powershell
-python -m pip install pyinstaller
-pyinstaller --name "Sims 4 Mod Optimizer" --windowed --onefile --add-data "s4mo/assets/sidebar_sims_group.png;s4mo/assets" -m s4mo.app
+.\build_exe.ps1
 ```
 
 ## Safety Rules

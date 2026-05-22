@@ -5,6 +5,12 @@ from dataclasses import dataclass
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QProgressBar, QVBoxLayout, QWidget
 
+from s4mo.actions.fifty_fifty_state import (
+    SavedFiftyFiftyState,
+    clear_fifty_fifty_state,
+    load_fifty_fifty_state,
+    save_fifty_fifty_state,
+)
 from s4mo.models import ModFile, ScanResult
 from s4mo.ui.components import Card, Header, SectionTitle, make_button
 
@@ -31,14 +37,14 @@ class FiftyFiftyPage(QWidget):
 
     def _build(self) -> None:
         root = QVBoxLayout(self)
-        root.setContentsMargins(28, 24, 28, 24)
-        root.setSpacing(18)
+        root.setContentsMargins(16, 14, 16, 14)
+        root.setSpacing(12)
         root.addWidget(Header("50/50 поиск", "Пошагово сузьте список файлов, которые вызывают вылет или баги."))
 
         card = Card()
         layout = QVBoxLayout(card)
-        layout.setContentsMargins(20, 18, 20, 18)
-        layout.setSpacing(16)
+        layout.setContentsMargins(16, 14, 16, 14)
+        layout.setSpacing(12)
         self.step_label = QLabel("Поиск ещё не начат.")
         self.step_label.setStyleSheet("font-size: 20px; font-weight: 800; background: transparent;")
         self.hint_label = QLabel("После сканирования нажмите «Начать 50/50».")
@@ -60,15 +66,17 @@ class FiftyFiftyPage(QWidget):
         buttons = QHBoxLayout()
         start = make_button("Начать 50/50", primary=True)
         apply = make_button("Применить текущий шаг")
+        reset = make_button("Сбросить")
         works = make_button("Игра работает")
         crashes = make_button("Игра вылетает", danger=True)
         bugs = make_button("Есть баги")
         start.clicked.connect(self.start_session)
         apply.clicked.connect(self.apply_current_split)
+        reset.clicked.connect(self.reset_session)
         works.clicked.connect(lambda: self.answer(active_has_problem=False))
         crashes.clicked.connect(lambda: self.answer(active_has_problem=True))
         bugs.clicked.connect(lambda: self.answer(active_has_problem=True))
-        for button in (start, apply, works, crashes, bugs):
+        for button in (start, apply, reset, works, crashes, bugs):
             buttons.addWidget(button)
         buttons.addStretch()
         layout.addLayout(buttons)
@@ -86,22 +94,41 @@ class FiftyFiftyPage(QWidget):
 
     def set_result(self, result: ScanResult) -> None:
         self.result = result
-        self.session = None
-        self.step_label.setText("Готово к запуску 50/50.")
-        self.hint_label.setText(f"Доступно файлов для поиска: {len(result.files)}.")
-        self.progress.setValue(0)
+        if not self._restore_saved_session(result):
+            self.session = None
+            self.step_label.setText("Готово к запуску 50/50.")
+            self.hint_label.setText(f"Доступно файлов для поиска: {len(result.files)}.")
+            self.active_label.set_value("0 файлов")
+            self.disabled_label.set_value("0 файлов")
+            self.result_label.setText("Пока список пуст.")
+            self.progress.setValue(0)
 
     def start_session(self) -> None:
         if self.result is None or not self.result.files:
             self.hint_label.setText("Сначала просканируйте папку Mods.")
             return
         candidates = [file for file in self.result.files if not file.is_disabled]
+        self._start_from_candidates(candidates)
+
+    def start_with_paths(self, paths: list[str]) -> None:
+        if self.result is None:
+            self.hint_label.setText("Сначала просканируйте папку Mods.")
+            return
+        path_set = set(paths)
+        candidates = [file for file in self.result.files if str(file.path) in path_set and not file.is_disabled]
+        if not candidates:
+            self.hint_label.setText("Нет подозрительных активных файлов для 50/50.")
+            return
+        self._start_from_candidates(candidates)
+
+    def _start_from_candidates(self, candidates: list[ModFile]) -> None:
         max_steps = 1
         count = len(candidates)
         while count > 8:
             count = count // 2
             max_steps += 1
         self.session = FiftyFiftySession(candidates=candidates, max_steps=max_steps)
+        self._save_session()
         self._render_session()
 
     def answer(self, active_has_problem: bool) -> None:
@@ -110,6 +137,7 @@ class FiftyFiftyPage(QWidget):
         active, disabled = self.session.split()
         self.session.candidates = active if active_has_problem else disabled
         self.session.step += 1
+        self._save_session()
         self._render_session()
 
     def apply_current_split(self) -> None:
@@ -121,6 +149,16 @@ class FiftyFiftyPage(QWidget):
             [str(file.path) for file in active],
             [str(file.path) for file in self.session.candidates],
         )
+
+    def reset_session(self) -> None:
+        self.session = None
+        clear_fifty_fifty_state()
+        self.step_label.setText("Поиск сброшен.")
+        self.hint_label.setText("Нажмите «Начать 50/50», чтобы создать новый набор.")
+        self.active_label.set_value("0 файлов")
+        self.disabled_label.set_value("0 файлов")
+        self.result_label.setText("Пока список пуст.")
+        self.progress.setValue(0)
 
     def _render_session(self) -> None:
         if self.session is None:
@@ -137,6 +175,34 @@ class FiftyFiftyPage(QWidget):
             self.result_label.setText("\n".join(file.relative_path for file in suspects[:12]) or "Список пуст.")
         else:
             self.result_label.setText(f"Осталось кандидатов: {len(suspects)}.")
+
+    def _save_session(self) -> None:
+        if self.result is None or self.session is None:
+            return
+        save_fifty_fifty_state(
+            SavedFiftyFiftyState(
+                mods_path=str(self.result.mods_path),
+                candidates=[file.relative_path for file in self.session.candidates],
+                step=self.session.step,
+                max_steps=self.session.max_steps,
+            )
+        )
+
+    def _restore_saved_session(self, result: ScanResult) -> bool:
+        state = load_fifty_fifty_state()
+        if state is None or state.mods_path != str(result.mods_path):
+            return False
+        files_by_relative = {file.relative_path: file for file in result.files}
+        candidates = [files_by_relative[path] for path in state.candidates if path in files_by_relative]
+        if not candidates:
+            return False
+        self.session = FiftyFiftySession(
+            candidates=candidates,
+            step=max(1, state.step),
+            max_steps=max(1, state.max_steps),
+        )
+        self._render_session()
+        return True
 
 
 class GroupCard(Card):
