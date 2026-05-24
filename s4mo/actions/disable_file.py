@@ -24,7 +24,14 @@ def disable_file(mods_path: Path, file_path: Path) -> ActionRecord:
     relative_path = file_path.relative_to(mods_path)
     destination = unique_destination(disabled_root / relative_path)
     destination.parent.mkdir(parents=True, exist_ok=True)
-    shutil.move(str(file_path), str(destination))
+    try:
+        shutil.move(str(file_path), str(destination))
+    except PermissionError as exc:
+        raise PermissionError(
+            f"Не удалось переместить файл — возможно, он используется другой программой или игрой.\n{file_path.name}"
+        ) from exc
+    if not destination.exists() or file_path.exists():
+        raise OSError(f"File move verification failed: {file_path} -> {destination}")
 
     return ActionRecord(
         action_type="disable_file",

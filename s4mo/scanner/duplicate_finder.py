@@ -63,11 +63,14 @@ def normalize_duplicate_name(file_name: str) -> str:
     return re.sub(r"\s+", " ", name)
 
 
+COMMON_SKIP_NAMES = frozenset({"hair", "skin", "body", "face", "eyes", "lips", "nose", "ears", "head"})
+
+
 def find_similar_name_duplicates(files: tuple[ModFile, ...]) -> tuple[DuplicateGroup, ...]:
     buckets: dict[tuple[str, str], list[ModFile]] = defaultdict(list)
     for file in files:
         normalized = normalize_duplicate_name(file.file_name)
-        if len(normalized) >= 4:
+        if len(normalized) >= 6 and normalized not in COMMON_SKIP_NAMES:  # increased from 4 to reduce false positives
             buckets[(file.category, normalized)].append(file)
 
     groups: list[DuplicateGroup] = []

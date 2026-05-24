@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 
@@ -8,18 +9,20 @@ MEDIUM_RISK_CATEGORIES = {"Traits", "Careers", "Gameplay", "Overrides"}
 HIGH_RISK_CATEGORIES = {"Script Mods", "UI"}
 
 CATEGORY_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
+    # High priority — checked first
     ("Script Mods", ("ts4script",)),
-    ("UI", ("ui", "column", "columns", "menu", "interface", "cheats_extension")),
+    ("UI", ("ui", "column", "columns", "menu", "interface", "cheats_extension", "hud", "panel")),
+    ("Overrides", ("default", "override", "replacement", "slider", "preset", "replace")),
+    ("Gameplay", ("gameplay", "aspiration", "overhaul", "tuning", "xml", "injector", "whim", "reward")),
     ("Traits", ("trait", "traits")),
-    ("Careers", ("career", "careers")),
-    ("Gameplay", ("gameplay", "aspiration", "overhaul", "tuning", "xml", "injector")),
-    ("Overrides", ("default", "override", "replacement", "slider", "preset")),
-    ("Hair", ("hair", "hairstyle", "nightcrawler", "wingssims")),
-    ("Clothes", ("clothes", "clothing", "dress", "top", "bottom", "shirt", "pants", "skirt")),
-    ("Shoes", ("shoe", "shoes", "boots", "sneakers", "heel")),
-    ("Makeup", ("makeup", "eyeliner", "lipstick", "blush", "eyeshadow")),
-    ("Skin", ("skin", "overlay", "skinblend", "body")),
-    ("BuildBuy", ("build", "buy", "furniture", "decor", "chair", "table", "sofa", "kitchen")),
+    ("Careers", ("career", "careers", "job")),
+    # Cosmetic — checked after gameplay/override
+    ("Hair", ("hair", "hairstyle", "nightcrawler", "wingssims", "braid", "afro", "curly")),
+    ("Clothes", ("clothes", "clothing", "dress", "top", "bottom", "shirt", "pants", "skirt", "jacket", "coat", "outfit")),
+    ("Shoes", ("shoe", "shoes", "boots", "sneakers", "heel", "sandal", "slipper")),
+    ("Makeup", ("makeup", "eyeliner", "lipstick", "blush", "eyeshadow", "contour", "highlighter", "mascara", "foundation")),
+    ("Skin", ("skin", "overlay", "skinblend", "body", "freckle", "mole", "scar", "tattoo")),
+    ("BuildBuy", ("build", "buy", "furniture", "decor", "chair", "table", "sofa", "kitchen", "bed", "lamp", "rug", "wall", "floor", "door", "window", "roof")),
 )
 
 HIGH_RISK_KEYWORDS = (
@@ -49,6 +52,13 @@ def _text_for_detection(path: Path, relative_path: str) -> str:
     return f"{relative_path} {path.name}".replace("\\", "/").lower()
 
 
+def _matches_keyword(text: str, keyword: str) -> bool:
+    if len(keyword) <= 3:
+        # Short keywords need word-boundary matching to avoid false positives
+        return bool(re.search(r'(?<![a-z0-9])' + re.escape(keyword) + r'(?![a-z0-9])', text))
+    return keyword in text
+
+
 def detect_category(path: Path, relative_path: str) -> str:
     extension = path.suffix.lower()
     if extension in {".zip", ".rar", ".7z"}:
@@ -58,7 +68,7 @@ def detect_category(path: Path, relative_path: str) -> str:
 
     text = _text_for_detection(path, relative_path)
     for category, keywords in CATEGORY_RULES:
-        if any(keyword in text for keyword in keywords):
+        if any(_matches_keyword(text, keyword) for keyword in keywords):
             return category
     return "Unknown"
 

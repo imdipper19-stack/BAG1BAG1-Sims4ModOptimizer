@@ -1,0 +1,39 @@
+{
+  "scan": {
+    "supported_extensions": [".package", ".ts4script", ".zip", ".rar", ".7z", ".txt", ".json", ".cfg", ".disabled"],
+    "archive_extensions": [".zip", ".rar", ".7z"],
+    "disabled_folder": "_Disabled_By_S4MO",
+    "hash_chunk_size_bytes": 1048576
+  },
+  "cache_files": {
+    "safe_to_delete": [
+      "localthumbcache.package",
+      "avatarcache.package",
+      "lastException.txt",
+      "lastUIException.txt",
+      "lastCrash.txt"
+    ],
+    "safe_to_delete_dirs": [
+      "onlinethumbnailcache"
+    ],
+    "default_clean": ["localthumbcache.package"]
+  },
+  "exception_files": [
+    "lastException.txt",
+    "lastUIException.txt",
+    "lastCrash.txt",
+    "mc_lastexception.html"
+  ],
+  "backup": {
+    "compression_level": 6,
+    "manifest_filename": "S4MO_BACKUP_MANIFEST.json"
+  },
+  "fifty_fifty": {
+    "final_group_size": 8
+  },
+  "report": {
+    "top_files_count": 25,
+    "top_categories_count": 12,
+    "top_duplicate_groups": 25
+  }
+}

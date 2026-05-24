@@ -3,7 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from PySide6.QtCore import Signal
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QProgressBar, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QLabel, QProgressBar, QVBoxLayout, QWidget
 
 from s4mo.actions.fifty_fifty_state import (
     SavedFiftyFiftyState,
@@ -46,9 +46,10 @@ class FiftyFiftyPage(QWidget):
         layout.setContentsMargins(16, 14, 16, 14)
         layout.setSpacing(12)
         self.step_label = QLabel("Поиск ещё не начат.")
-        self.step_label.setStyleSheet("font-size: 20px; font-weight: 800; background: transparent;")
+        self.step_label.setObjectName("FiftyStepTitle")
         self.hint_label = QLabel("После сканирования нажмите «Начать 50/50».")
-        self.hint_label.setStyleSheet("color: #667085; background: transparent;")
+        self.hint_label.setObjectName("MutedText")
+        self.hint_label.setWordWrap(True)
         self.progress = QProgressBar()
         self.progress.setRange(0, 100)
         self.progress.setValue(0)
@@ -57,13 +58,17 @@ class FiftyFiftyPage(QWidget):
         layout.addWidget(self.progress)
 
         groups = QHBoxLayout()
-        self.active_label = GroupCard("Активная группа", "0 файлов", "#2da44e")
-        self.disabled_label = GroupCard("Отключённая группа", "0 файлов", "#ef4444")
+        self.active_label = GroupCard("Активная группа", "0 файлов", "success")
+        self.disabled_label = GroupCard("Отключённая группа", "0 файлов", "danger")
         groups.addWidget(self.active_label)
         groups.addWidget(self.disabled_label)
         layout.addLayout(groups)
 
-        buttons = QHBoxLayout()
+        buttons = QGridLayout()
+        buttons.setHorizontalSpacing(8)
+        buttons.setVerticalSpacing(8)
+        for column in range(3):
+            buttons.setColumnStretch(column, 1)
         start = make_button("Начать 50/50", primary=True)
         apply = make_button("Применить текущий шаг")
         reset = make_button("Сбросить")
@@ -76,9 +81,9 @@ class FiftyFiftyPage(QWidget):
         works.clicked.connect(lambda: self.answer(active_has_problem=False))
         crashes.clicked.connect(lambda: self.answer(active_has_problem=True))
         bugs.clicked.connect(lambda: self.answer(active_has_problem=True))
-        for button in (start, apply, reset, works, crashes, bugs):
-            buttons.addWidget(button)
-        buttons.addStretch()
+        for index, button in enumerate((start, apply, reset, works, crashes, bugs)):
+            button.setMinimumHeight(40)
+            buttons.addWidget(button, index // 3, index % 3)
         layout.addLayout(buttons)
         root.addWidget(card)
 
@@ -88,7 +93,7 @@ class FiftyFiftyPage(QWidget):
         result_layout.addWidget(SectionTitle("Вероятные проблемные файлы"))
         self.result_label = QLabel("Пока список пуст.")
         self.result_label.setWordWrap(True)
-        self.result_label.setStyleSheet("color: #667085; background: transparent;")
+        self.result_label.setObjectName("MutedText")
         result_layout.addWidget(self.result_label)
         root.addWidget(self.result_card, 1)
 
@@ -144,10 +149,12 @@ class FiftyFiftyPage(QWidget):
         if self.session is None:
             self.hint_label.setText("Сначала начните 50/50 поиск.")
             return
-        active, _disabled = self.session.split()
+        active, disabled = self.session.split()
+        # active = files to keep enabled, disabled = files to disable
+        # all candidates = active + disabled
         self.apply_split_requested.emit(
             [str(file.path) for file in active],
-            [str(file.path) for file in self.session.candidates],
+            [str(file.path) for file in active + disabled],
         )
 
     def reset_session(self) -> None:
@@ -206,14 +213,14 @@ class FiftyFiftyPage(QWidget):
 
 
 class GroupCard(Card):
-    def __init__(self, title: str, value: str, color: str) -> None:
+    def __init__(self, title: str, value: str, tone: str) -> None:
         super().__init__()
         layout = QVBoxLayout(self)
         layout.setContentsMargins(20, 18, 20, 18)
         title_label = QLabel(title)
-        title_label.setStyleSheet(f"font-weight: 800; color: {color}; background: transparent;")
+        title_label.setObjectName("GroupCardTitleSuccess" if tone == "success" else "GroupCardTitleDanger")
         self.value = QLabel(value)
-        self.value.setStyleSheet("font-size: 26px; font-weight: 800; background: transparent;")
+        self.value.setObjectName("GroupCardValue")
         layout.addWidget(title_label)
         layout.addWidget(self.value)
 

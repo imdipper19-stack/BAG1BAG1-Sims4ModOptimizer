@@ -6,7 +6,7 @@ from PySide6.QtCore import Signal, Qt
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget
 
 from s4mo.models import DuplicateGroup, ScanResult
-from s4mo.ui.components import Card, Header, MetricCard, SectionTitle, make_button
+from s4mo.ui.components import Card, Header, MetricCard, SectionTitle, configure_data_table, make_button
 from s4mo.utils import format_datetime, format_size
 
 
@@ -17,6 +17,8 @@ class DuplicatesPage(QWidget):
     def __init__(self) -> None:
         super().__init__()
         self.groups: tuple[DuplicateGroup, ...] = tuple()
+        # Set of group_ids the user has chosen to ignore
+        self._ignored_groups: set[str] = set()
         self._build()
 
     def _build(self) -> None:
@@ -42,7 +44,8 @@ class DuplicatesPage(QWidget):
         self.tree = QTreeWidget()
         self.tree.setColumnCount(6)
         self.tree.setHeaderLabels(["Файл", "Размер", "Категория", "Путь", "Статус", "Изменён"])
-        self.tree.setAlternatingRowColors(True)
+        configure_data_table(self.tree)
+        self.tree.setSortingEnabled(True)
         self.tree.itemChanged.connect(self._update_selected_count)
         table_layout.addWidget(self.tree)
         content.addWidget(table_card, 4)
@@ -56,13 +59,19 @@ class DuplicatesPage(QWidget):
         disable_button.clicked.connect(self._emit_disable)
         open_button = make_button("Открыть папку")
         open_button.clicked.connect(self._emit_open_folder)
+        ignore_button = make_button("Игнорировать группу")
+        ignore_button.clicked.connect(self._ignore_selected_group)
+        show_all_button = make_button("Показать все")
+        show_all_button.clicked.connect(self._show_all_groups)
         side_layout.addWidget(disable_button)
         side_layout.addWidget(open_button)
+        side_layout.addWidget(ignore_button)
+        side_layout.addWidget(show_all_button)
         advice = QLabel(
             "Точные дубликаты обычно безопаснее отключать. Похожие названия требуют ручной проверки."
         )
         advice.setWordWrap(True)
-        advice.setStyleSheet("color: #667085; background: transparent;")
+        advice.setObjectName("MutedText")
         side_layout.addWidget(advice)
         side_layout.addStretch()
         content.addWidget(side, 1)
@@ -70,16 +79,28 @@ class DuplicatesPage(QWidget):
 
     def set_result(self, result: ScanResult) -> None:
         self.groups = result.duplicate_groups
-        self.total_card.set_value(str(len(result.duplicate_groups)), "Всего групп")
-        self.exact_card.set_value(str(len(result.exact_duplicate_groups)), "По SHA-256")
-        self.similar_card.set_value(str(len(result.similar_duplicate_groups)), "По названию")
+        # Keep ignored groups across rescans only if the group_id still exists
+        existing_ids = {g.group_id for g in result.duplicate_groups}
+        self._ignored_groups &= existing_ids
+        self._rebuild_tree()
+
+    def _rebuild_tree(self) -> None:
+        visible_groups = [g for g in self.groups if g.group_id not in self._ignored_groups]
+        self.total_card.set_value(str(len(visible_groups)), f"Показано / {len(self.groups)} всего")
+        exact = [g for g in visible_groups if g.duplicate_type == "exact"]
+        similar = [g for g in visible_groups if g.duplicate_type == "similar_name"]
+        self.exact_card.set_value(str(len(exact)), "По SHA-256")
+        self.similar_card.set_value(str(len(similar)), "По названию")
         self.tree.blockSignals(True)
+        self.tree.setSortingEnabled(False)
         self.tree.clear()
-        for group in result.duplicate_groups:
+        for group in visible_groups:
             group_label = "Точный дубликат" if group.duplicate_type == "exact" else "Возможная копия"
             parent = QTreeWidgetItem([group.group_id, format_size(group.size_bytes), "", group.reason, group_label, ""])
             parent.setFlags(parent.flags() | Qt.ItemIsAutoTristate | Qt.ItemIsUserCheckable)
             parent.setCheckState(0, Qt.Unchecked)
+            # Store group_id for ignore action
+            parent.setData(0, Qt.UserRole + 1, group.group_id)
             self.tree.addTopLevelItem(parent)
             for index, file in enumerate(group.files):
                 status = "Оригинал" if index == 0 else group_label
@@ -98,8 +119,8 @@ class DuplicatesPage(QWidget):
                 item.setCheckState(0, Qt.Unchecked)
                 parent.addChild(item)
             parent.setExpanded(True)
+        self.tree.setSortingEnabled(True)
         self.tree.blockSignals(False)
-        self.tree.resizeColumnToContents(0)
         self._update_selected_count()
 
     def selected_files(self) -> list[Path]:
@@ -117,6 +138,25 @@ class DuplicatesPage(QWidget):
         files = self.selected_files()
         size = sum(path.stat().st_size for path in files if path.exists())
         self.selected_card.set_value(str(len(files)), format_size(size))
+
+    def _ignore_selected_group(self) -> None:
+        """Mark the currently selected top-level group as ignored."""
+        selected = self.tree.selectedItems()
+        if not selected:
+            return
+        item = selected[0]
+        # Walk up to top-level item
+        while item.parent() is not None:
+            item = item.parent()
+        group_id = item.data(0, Qt.UserRole + 1)
+        if group_id:
+            self._ignored_groups.add(group_id)
+            self._rebuild_tree()
+
+    def _show_all_groups(self) -> None:
+        """Clear ignored list and show all groups."""
+        self._ignored_groups.clear()
+        self._rebuild_tree()
 
     def _emit_disable(self) -> None:
         self.disable_files_requested.emit([str(path) for path in self.selected_files()])

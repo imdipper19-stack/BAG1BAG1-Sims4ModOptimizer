@@ -1,0 +1,241 @@
+from __future__ import annotations
+
+from PySide6.QtWidgets import QAbstractButton, QComboBox, QGroupBox, QLabel, QLineEdit, QTableWidget, QWidget
+
+
+EN: dict[str, str] = {
+    "Обзор": "Dashboard",
+    "Моды": "Mods",
+    "Дубликаты": "Duplicates",
+    "Конфликты": "Conflicts",
+    "Профили": "Profiles",
+    "50/50 поиск": "50/50 Search",
+    "Краш-помощник": "Crash Helper",
+    "Журнал": "Log",
+    "Настройки": "Settings",
+    "Добро пожаловать!": "Welcome!",
+    "Держите свою папку Mods в идеальном состоянии.": "Keep your Mods folder in good shape.",
+    "Проверить Mods": "Check Mods",
+    "Остановить": "Stop",
+    "Найдено модов:": "Mods found:",
+    "Вес папки:": "Folder size:",
+    "Дубликаты:": "Duplicates:",
+    "Конфликты:": "Conflicts:",
+    "Подозрительные:": "Suspicious:",
+    "Всего файлов в папке": "Total files in folder",
+    "Общий размер": "Total size",
+    "Групп дубликатов": "Duplicate groups",
+    "Возможных конфликтов": "Possible conflicts",
+    "Файлов скриптов": "Script files",
+    "Требуют проверки": "Need review",
+    "Самые тяжёлые категории": "Heaviest Categories",
+    "Быстрые действия": "Quick Actions",
+    "Полная проверка папки Mods": "Full Mods folder scan",
+    "Найти дубликаты": "Find Duplicates",
+    "Показать точные и похожие копии": "Show exact and similar copies",
+    "Найти конфликты": "Find Conflicts",
+    "Найти простые конфликтные признаки": "Find simple conflict signals",
+    "Создать профиль": "Create Profile",
+    "Собрать набор категорий": "Build a category set",
+    "Запустить 50/50 поиск": "Start 50/50 Search",
+    "Пошагово найти проблемный мод": "Find a broken mod step by step",
+    "Отключить тяжёлые CC": "Disable Heavy CC",
+    "Переместить крупные low-risk package": "Move large low-risk package files",
+    "Сделать backup": "Create Backup",
+    "Создать резервную копию Mods": "Create a Mods backup",
+    "Очистить кэш": "Clean Cache",
+    "Удалить кэш после изменений": "Remove cache after changes",
+    "Вернуть последнее": "Restore Last",
+    "Откатить последнее отключение": "Rollback the latest disable action",
+    "Сохранить отчёт": "Save Report",
+    "Экспортировать базовый отчёт": "Export a basic report",
+    "Помощник после вылета": "Crash Helper",
+    "Разобрать lastException/lastCrash": "Analyze lastException/lastCrash",
+    "Моды": "Mods",
+    "Самые тяжёлые файлы, категории, риск и быстрые действия.": "Heaviest files, categories, risk, and quick actions.",
+    "Все": "All",
+    "Файл": "File",
+    "Категория": "Category",
+    "Размер": "Size",
+    "Риск": "Risk",
+    "Путь": "Path",
+    "Изменён": "Modified",
+    "Поиск по имени файла...": "Search by file name...",
+    "Отключить выбранные": "Disable Selected",
+    "Открыть папку": "Open Folder",
+    "Экспорт CSV": "Export CSV",
+    "В профиль": "To Profile",
+    "Низкий": "Low",
+    "Средний": "Medium",
+    "Высокий": "High",
+    "Повторяющиеся и похожие файлы, которые можно безопасно проверить и отключить.": "Repeated and similar files you can review and disable safely.",
+    "Точных дубликатов": "Exact duplicates",
+    "Похожих файлов": "Similar files",
+    "По SHA-256": "By SHA-256",
+    "По названию": "By name",
+    "Выбрано к действию": "Selected",
+    "Файлов": "Files",
+    "Игнорировать группу": "Ignore Group",
+    "Показать все": "Show All",
+    "Действия": "Actions",
+    "Статус": "Status",
+    "Простой поиск потенциальных конфликтов по названиям и категориям.": "Simple potential conflict search by names and categories.",
+    "Тип": "Type",
+    "Причина": "Reason",
+    "Файлы": "Files",
+    "Помощник после вылета": "Crash Helper",
+    "Разбор последних ошибок и рекомендаций.": "Analyze recent errors and recommendations.",
+    "Источники ошибки": "Error Sources",
+    "Что сделать": "What To Do",
+    "Подозрительные моды": "Suspicious Mods",
+    "Мод": "Mod",
+    "Разобрать ошибки": "Analyze Errors",
+    "Отключить подозрительные": "Disable Suspicious",
+    "Переместить найденные моды в Disabled": "Move detected mods to Disabled",
+    "50/50 по подозрительным": "50/50 Suspicious",
+    "Сузить найденную группу": "Narrow the detected group",
+    "Очистить localthumbcache": "Clean localthumbcache",
+    "Удалить кэш миниатюр игры": "Remove game thumbnail cache",
+    "Открыть файл ошибки": "Open Error File",
+    "Просмотреть детали crash-лога": "View crash log details",
+    "Открыть папку Mods": "Open Mods Folder",
+    "Показать выбранную папку Mods": "Show selected Mods folder",
+    "Поиск ещё не начат.": "Search has not started yet.",
+    "После сканирования нажмите «Начать 50/50».": "After scanning, click Start 50/50.",
+    "Активная группа": "Active Group",
+    "Отключённая группа": "Disabled Group",
+    "Начать 50/50": "Start 50/50",
+    "Применить текущий шаг": "Apply Current Step",
+    "Сбросить": "Reset",
+    "Игра работает": "Game Works",
+    "Игра вылетает": "Game Crashes",
+    "Есть баги": "Has Bugs",
+    "Вероятные проблемные файлы": "Likely Problem Files",
+    "Пока список пуст.": "The list is empty.",
+    "Создавайте наборы категорий для CAS, BuildBuy, безопасного запуска и тестов после патча.": "Create category sets for CAS, BuildBuy, safe launch, and post-patch testing.",
+    "Создать профиль": "Create Profile",
+    "Посчитать план": "Calculate Plan",
+    "Активировать выбранное": "Activate Selected",
+    "Восстановить все моды": "Restore All Mods",
+    "Сохранённые профили": "Saved Profiles",
+    "Активировать профиль": "Activate Profile",
+    "Обновить список": "Refresh List",
+    "Удалить профиль": "Delete Profile",
+    "Пути, язык, тема и правила безопасности.": "Paths, language, theme, and safety rules.",
+    "Путь к Mods": "Mods Path",
+    "Путь к The Sims 4": "The Sims 4 Path",
+    "Язык": "Language",
+    "Тема": "Theme",
+    "Сохранить настройки": "Save Settings",
+    "Открыть папку логов": "Open Logs Folder",
+    "Проверить обновления": "Check For Updates",
+    "GitHub Releases": "GitHub Releases",
+    "Создавать backup перед массовыми действиями": "Create backup before mass actions",
+    "Автоматически предлагать очистку localthumbcache": "Automatically suggest localthumbcache cleanup",
+    "Показывать pre-release обновления": "Show pre-release updates",
+    "Выбрать": "Choose",
+    "Выберите папку": "Choose Folder",
+    "Добро пожаловать в\nSims 4 Mod Optimizer": "Welcome to\nSims 4 Mod Optimizer",
+    "Программа поможет найти дубликаты, тяжёлые файлы и подозрительные моды.\nДля начала укажите папку Mods.": "The app helps find duplicates, heavy files, and suspicious mods.\nChoose your Mods folder to start.",
+    "Папка Mods:": "Mods Folder:",
+    "Начать работу": "Start",
+    "Программа не удаляет файлы автоматически. Все действия требуют подтверждения.": "The app never deletes files automatically. Every action requires confirmation.",
+    "История безопасных действий и точечный откат отключённых файлов.": "Safe action history and per-file rollback for disabled files.",
+    "Обновить": "Refresh",
+    "Откатить выбранное": "Rollback Selected",
+    "Поиск по пути файла...": "Search by file path...",
+    "Дата": "Date",
+    "Действие": "Action",
+    "Исходный путь": "Original Path",
+    "Новый путь": "New Path",
+    "Откат": "Rollback",
+    "Отключение": "Disable",
+    "Восстановление": "Restore",
+    "доступен": "available",
+    "нет": "no",
+    "Это предварительный анализ: для .package ресурсов Type/Group/Instance будет отдельный этап после MVP.": "This is a preliminary analysis. Type/Group/Instance package resource checks will come after MVP.",
+    "Нажмите «Разобрать ошибки», чтобы проверить lastException/lastCrash.": "Click Analyze Errors to check lastException/lastCrash.",
+    "Путь Sims 4 можно указать в настройках.": "The Sims 4 path can be set in Settings.",
+    "Путь к папке The Sims 4 не выбран.": "The Sims 4 folder path is not selected.",
+    "Укажите путь в настройках или выберите папку Mods.": "Set the path in Settings or choose the Mods folder.",
+    "Обнаружена ошибка после последнего запуска.": "An error was detected after the latest launch.",
+    "Файлы ошибок не найдены.": "No error files found.",
+    "Если игра вылетала, проверьте путь к папке The Sims 4.": "If the game crashed, check The Sims 4 folder path.",
+    "Сканирование... %p%": "Scanning... %p%",
+    "Статус: выберите папку Mods и запустите проверку.": "Status: choose the Mods folder and start a scan.",
+    "Программа не удаляет моды автоматически и показывает только возможные проблемы.": "The app does not delete mods automatically and shows only possible problems.",
+    "После сканирования здесь появятся самые тяжёлые категории.": "The heaviest categories will appear here after scanning.",
+    "Статус: есть файлы, которые стоит проверить.": "Status: some files should be reviewed.",
+    "Статус: критичных признаков не найдено.": "Status: no critical signals found.",
+    "Можно перейти к дубликатам или тяжёлым файлам для ручной оптимизации.": "You can review duplicates or heavy files for manual optimization.",
+    "Всего групп": "Total groups",
+    "Точные дубликаты обычно безопаснее отключать. Похожие названия требуют ручной проверки.": "Exact duplicates are usually safer to disable. Similar names require manual review.",
+    "Точный дубликат": "Exact duplicate",
+    "Возможная копия": "Possible copy",
+    "Оригинал": "Original",
+    "0 файлов": "0 files",
+    "Пошагово сузьте список файлов, которые вызывают вылет или баги.": "Narrow down the files causing crashes or bugs step by step.",
+    "Готово к запуску 50/50.": "Ready to start 50/50.",
+    "Сначала просканируйте папку Mods.": "Scan the Mods folder first.",
+    "Нет подозрительных активных файлов для 50/50.": "No suspicious active files for 50/50.",
+    "Сначала начните 50/50 поиск.": "Start 50/50 search first.",
+    "Запустите игру и выберите результат проверки активной группы.": "Launch the game and choose the result for the active group.",
+    "Список пуст.": "The list is empty.",
+    "Поиск сброшен.": "Search reset.",
+    "Нажмите «Начать 50/50», чтобы создать новый набор.": "Click Start 50/50 to create a new set.",
+    "Оптимизируйте свою игру.\nИграйте без проблем.": "Optimize your game.\nPlay without issues.",
+    '<a href="https://t.me/BAG1BAG1">Автор мода:<br>@BAG1BAG1</a>': '<a href="https://t.me/BAG1BAG1">Mod author:<br>@BAG1BAG1</a>',
+    "Например: C:/Users/Name/Documents/Electronic Arts/The Sims 4/Mods": "Example: C:/Users/Name/Documents/Electronic Arts/The Sims 4/Mods",
+    "Например: Только CAS": "Example: CAS Only",
+    "Выберите категории и нажмите «Посчитать план».": "Choose categories and click Calculate Plan.",
+    "Новый профиль": "New Profile",
+    "Профилей пока нет.": "No profiles yet.",
+    "Актуально": "Up to date",
+    "Проверка: ещё не было": "Scan: not yet run",
+    "Обновления": "Updates",
+    "Обновление доступно": "Update Available",
+    "Установлена актуальная версия": "Installed version is up to date:",
+    "не выбрана": "not selected",
+    "Проверка:": "Scan:",
+    "База:": "Database:",
+}
+
+
+def tr(text: str, language: str) -> str:
+    if language != "en":
+        return text
+    return EN.get(text, text)
+
+
+def translate_widget_tree(root: QWidget, language: str) -> None:
+    if language != "en":
+        return
+    widgets = [root, *root.findChildren(QWidget)]
+    for widget in widgets:
+        if isinstance(widget, (QLabel, QAbstractButton)):
+            text = widget.text()
+            if text:
+                widget.setText(tr(text, language))
+        if isinstance(widget, QGroupBox):
+            title = widget.title()
+            if title:
+                widget.setTitle(tr(title, language))
+        if isinstance(widget, QLineEdit):
+            placeholder = widget.placeholderText()
+            if placeholder:
+                widget.setPlaceholderText(tr(placeholder, language))
+        if isinstance(widget, QComboBox):
+            for index in range(widget.count()):
+                text = widget.itemText(index)
+                translated = tr(text, language)
+                if translated != text:
+                    widget.setItemText(index, translated)
+        if isinstance(widget, QTableWidget):
+            for column in range(widget.columnCount()):
+                item = widget.horizontalHeaderItem(column)
+                if item is not None:
+                    item.setText(tr(item.text(), language))
+            for row in range(widget.rowCount()):
+                item = widget.verticalHeaderItem(row)
+                if item is not None:
+                    item.setText(tr(item.text(), language))

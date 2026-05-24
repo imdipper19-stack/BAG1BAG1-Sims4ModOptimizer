@@ -27,6 +27,7 @@ def scan_mods_folder(
     compute_hashes: bool = True,
     progress_callback: ProgressCallback | None = None,
     cancel_callback: CancelCallback | None = None,
+    hash_cache: dict[tuple[str, int, str], str] | None = None,
 ) -> ScanResult:
     mods_path = mods_path.expanduser().resolve()
     if not mods_path.exists():
@@ -41,7 +42,7 @@ def scan_mods_folder(
     discovered: list[tuple[Path, str, object]] = []
 
     _emit_progress(progress_callback, 0, 0, "Индексация файлов...")
-    for path in mods_path.rglob("*"):
+    for path in _iter_mods_tree(mods_path):
         _raise_if_cancelled(cancel_callback)
         try:
             if path.is_dir():
@@ -51,6 +52,9 @@ def scan_mods_folder(
             if extension not in SUPPORTED_EXTENSIONS:
                 continue
             stat = path.stat()
+            # Skip symlinks to avoid scanning files outside the Mods folder
+            if path.is_symlink():
+                continue
         except OSError:
             continue
         discovered.append((path, extension, stat))
@@ -70,6 +74,7 @@ def scan_mods_folder(
     total = max(len(discovered), 1)
     hash_total = max(len(hash_candidates), 1)
     hashed = 0
+    new_hashes: dict[tuple[str, int, str], str] = {}
     for index, (path, extension, stat) in enumerate(discovered, start=1):
         _raise_if_cancelled(cancel_callback)
         relative_path = path.relative_to(mods_path).as_posix()
@@ -79,10 +84,20 @@ def scan_mods_folder(
         suspicious_reason = _suspicious_reason(path, category, risk_level)
         file_hash = None
         if path in hash_candidates:
-            hashed += 1
-            _emit_progress(progress_callback, hashed, hash_total, f"Хэширование: {path.name}")
-            _raise_if_cancelled(cancel_callback)
-            file_hash = sha256_file(path)
+            cache_key = (
+                str(path),
+                stat.st_size,
+                datetime.fromtimestamp(stat.st_mtime).strftime("%Y-%m-%d %H:%M:%S"),
+            )
+            if hash_cache and cache_key in hash_cache:
+                file_hash = hash_cache[cache_key]
+            else:
+                hashed += 1
+                _emit_progress(progress_callback, hashed, hash_total, f"Хэширование: {path.name}")
+                _raise_if_cancelled(cancel_callback)
+                file_hash = sha256_file(path)
+                if file_hash is not None:
+                    new_hashes[cache_key] = file_hash
 
         mod_file = ModFile(
             path=path,
@@ -127,6 +142,7 @@ def scan_mods_folder(
         duplicate_groups=duplicates,
         category_sizes=dict(sorted(category_sizes.items(), key=lambda item: item[1], reverse=True)),
         scanned_at=scanned_at,
+        new_hashes=new_hashes,
     )
 
 
@@ -138,6 +154,23 @@ def _emit_progress(callback: ProgressCallback | None, current: int, total: int, 
 def _raise_if_cancelled(callback: CancelCallback | None) -> None:
     if callback is not None and callback():
         raise ScanCancelled("Сканирование отменено пользователем.")
+
+
+def _iter_mods_tree(root: Path):
+    stack = [root]
+    while stack:
+        current = stack.pop()
+        try:
+            children = sorted(current.iterdir(), key=lambda item: item.name.lower())
+        except OSError:
+            continue
+        for child in children:
+            yield child
+            try:
+                if child.is_dir() and not child.is_symlink():
+                    stack.append(child)
+            except OSError:
+                continue
 
 
 def sha256_file(path: Path, chunk_size: int = 1024 * 1024) -> str | None:
@@ -157,6 +190,4 @@ def _suspicious_reason(path: Path, category: str, risk_level: str) -> str | None
         return "Архив в Mods: возможно, мод забыли распаковать."
     if risk_level == "high":
         return "Файл высокого риска после обновлений игры."
-    if category == "Unknown":
-        return "Не удалось определить категорию файла."
     return None

@@ -25,14 +25,20 @@ def clean_cache(sims4_path: Path, clean_all_temporary: bool = False) -> list[Pat
     for name in file_names:
         path = sims4_path / name
         if path.exists() and path.is_file():
-            path.unlink()
+            try:
+                path.unlink()
+            except FileNotFoundError:
+                continue
             removed.append(path)
 
     if clean_all_temporary:
         for name in TEMPORARY_DIRS:
             path = sims4_path / name
             if path.exists() and path.is_dir():
-                shutil.rmtree(path)
+                try:
+                    shutil.rmtree(path)
+                except FileNotFoundError:
+                    continue
                 removed.append(path)
 
     return removed

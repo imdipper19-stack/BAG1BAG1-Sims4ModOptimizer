@@ -65,7 +65,7 @@ class ProfilesPage(QWidget):
 
         self.summary = QLabel("Выберите категории и нажмите «Посчитать план».")
         self.summary.setWordWrap(True)
-        self.summary.setStyleSheet("color: #667085; background: transparent;")
+        self.summary.setObjectName("MutedText")
         layout.addWidget(self.summary)
         root.addWidget(card)
 
@@ -80,12 +80,16 @@ class ProfilesPage(QWidget):
         activate_saved.clicked.connect(self._activate_saved_profile)
         refresh_saved = make_button("Обновить список")
         refresh_saved.clicked.connect(self._refresh_profiles)
+        delete_saved = make_button("Удалить профиль")
+        delete_saved.setObjectName("DangerButton")
+        delete_saved.clicked.connect(self._delete_saved_profile)
         saved_actions.addWidget(activate_saved)
         saved_actions.addWidget(refresh_saved)
+        saved_actions.addWidget(delete_saved)
         saved_actions.addStretch()
         saved_layout.addLayout(saved_actions)
         self.profiles_label = QLabel()
-        self.profiles_label.setStyleSheet("color: #344054;")
+        self.profiles_label.setObjectName("BodyText")
         saved_layout.addWidget(self.profiles_label)
         root.addWidget(saved_card)
         root.addStretch()
@@ -102,10 +106,18 @@ class ProfilesPage(QWidget):
         profile_id = self.database.create_profile(name)
         if self.result is not None:
             active_categories = set(self._active_categories())
-            self.database.replace_profile_items(
-                profile_id,
-                [(file.relative_path, file.category in active_categories) for file in self.result.files],
-            )
+            from s4mo.scanner.mod_scanner import DISABLED_FOLDER_NAME
+            items = []
+            for file in self.result.files:
+                # Always store original relative path (strip _Disabled_By_S4MO/ prefix if present)
+                parts = file.relative_path.split("/")
+                if parts and parts[0].lower() == DISABLED_FOLDER_NAME.lower():
+                    original_rel = "/".join(parts[1:])
+                else:
+                    original_rel = file.relative_path
+                should_be_active = file.category in active_categories
+                items.append((original_rel, should_be_active))
+            self.database.replace_profile_items(profile_id, items)
         self.name_input.clear()
         self._refresh_profiles()
 
@@ -126,6 +138,22 @@ class ProfilesPage(QWidget):
         profile_id = self.profile_combo.currentData()
         if profile_id is not None:
             self.activate_saved_profile_requested.emit(int(profile_id))
+
+    def _delete_saved_profile(self) -> None:
+        from PySide6.QtWidgets import QMessageBox
+        profile_id = self.profile_combo.currentData()
+        name = self.profile_combo.currentText()
+        if profile_id is None:
+            return
+        answer = QMessageBox.question(
+            self,
+            "Удалить профиль",
+            f"Удалить профиль «{name}»? Это действие нельзя отменить.",
+        )
+        if answer != QMessageBox.Yes:
+            return
+        self.database.delete_profile(int(profile_id))
+        self._refresh_profiles()
 
     def _refresh_profiles(self) -> None:
         profiles = self.database.profiles()

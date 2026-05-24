@@ -8,7 +8,7 @@ from PySide6.QtWidgets import QHBoxLayout, QLabel, QTableWidget, QTableWidgetIte
 
 from s4mo.models import ModFile, ScanResult
 from s4mo.scanner.duplicate_finder import normalize_duplicate_name
-from s4mo.ui.components import Card, Header, make_button
+from s4mo.ui.components import Card, Header, configure_data_table, make_button
 
 
 class ConflictsPage(QWidget):
@@ -24,7 +24,7 @@ class ConflictsPage(QWidget):
         root.addWidget(Header("Конфликты", "Простой поиск потенциальных конфликтов по названиям и категориям."))
         hint = QLabel("Это предварительный анализ: для .package ресурсов Type/Group/Instance будет отдельный этап после MVP.")
         hint.setWordWrap(True)
-        hint.setStyleSheet("color: #667085;")
+        hint.setObjectName("MutedText")
         root.addWidget(hint)
         controls = QHBoxLayout()
         disable_button = make_button("Отключить выбранные", primary=True)
@@ -40,14 +40,16 @@ class ConflictsPage(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         self.table = QTableWidget(0, 4)
         self.table.setHorizontalHeaderLabels(["Тип", "Причина", "Файлы", "Риск"])
-        self.table.setAlternatingRowColors(True)
+        configure_data_table(self.table)
         self.table.setSelectionBehavior(QTableWidget.SelectRows)
         self.table.setSelectionMode(QTableWidget.ExtendedSelection)
+        self.table.setSortingEnabled(True)
         layout.addWidget(self.table)
         root.addWidget(card, 1)
 
     def set_result(self, result: ScanResult) -> None:
         self.conflicts = find_simple_conflicts(result.files)
+        self.table.setSortingEnabled(False)
         self.table.setRowCount(len(self.conflicts))
         for row, conflict in enumerate(self.conflicts):
             display_values = conflict[:4]
@@ -57,7 +59,7 @@ class ConflictsPage(QWidget):
                 if column == 0:
                     item.setData(Qt.UserRole, list(conflict[4]))
                 self.table.setItem(row, column, item)
-        self.table.resizeColumnsToContents()
+        self.table.setSortingEnabled(True)
 
     def _selected_paths(self) -> list[Path]:
         rows = {index.row() for index in self.table.selectedIndexes()}
@@ -79,10 +81,12 @@ class ConflictsPage(QWidget):
 
 
 def find_simple_conflicts(files: tuple[ModFile, ...]) -> list[tuple[str, str, str, str, tuple[str, ...]]]:
+    # Only consider active (non-disabled) files for conflict detection
+    active_files = tuple(file for file in files if not file.is_disabled)
     conflicts: list[tuple[str, str, str, str, tuple[str, ...]]] = []
 
     by_script_name: dict[str, list[ModFile]] = defaultdict(list)
-    for file in files:
+    for file in active_files:
         if file.extension == ".ts4script":
             by_script_name[normalize_duplicate_name(file.file_name)].append(file)
     for name, bucket in by_script_name.items():
@@ -98,7 +102,7 @@ def find_simple_conflicts(files: tuple[ModFile, ...]) -> list[tuple[str, str, st
             )
 
     for category in ("UI", "Overrides", "Gameplay"):
-        bucket = [file for file in files if file.category == category and file.risk_level in {"medium", "high"}]
+        bucket = [file for file in active_files if file.category == category and file.risk_level in {"medium", "high"}]
         if len(bucket) > 1:
             conflicts.append(
                 (

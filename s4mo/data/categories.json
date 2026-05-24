@@ -1,0 +1,19 @@
+{
+  "rules": [
+    {"category": "Script Mods", "extensions": [".ts4script"]},
+    {"category": "UI", "keywords": ["ui", "column", "columns", "menu", "interface", "cheats_extension", "hud", "panel"]},
+    {"category": "Traits", "keywords": ["trait", "traits"]},
+    {"category": "Careers", "keywords": ["career", "careers", "job"]},
+    {"category": "Gameplay", "keywords": ["gameplay", "aspiration", "overhaul", "tuning", "xml", "injector", "whim", "reward"]},
+    {"category": "Overrides", "keywords": ["default", "override", "replacement", "slider", "preset", "replace"]},
+    {"category": "Hair", "keywords": ["hair", "hairstyle", "nightcrawler", "wingssims", "braid", "afro", "curly"]},
+    {"category": "Clothes", "keywords": ["clothes", "clothing", "dress", "top", "bottom", "shirt", "pants", "skirt", "jacket", "coat", "outfit"]},
+    {"category": "Shoes", "keywords": ["shoe", "shoes", "boots", "sneakers", "heel", "sandal", "slipper"]},
+    {"category": "Makeup", "keywords": ["makeup", "eyeliner", "lipstick", "blush", "eyeshadow", "contour", "highlighter", "mascara", "foundation"]},
+    {"category": "Skin", "keywords": ["skin", "overlay", "skinblend", "body", "freckle", "mole", "scar", "tattoo"]},
+    {"category": "BuildBuy", "keywords": ["build", "buy", "furniture", "decor", "chair", "table", "sofa", "kitchen", "bed", "lamp", "rug", "wall", "floor", "door", "window", "roof"]}
+  ],
+  "archive_extensions": [".zip", ".rar", ".7z"],
+  "disabled_extension": ".disabled",
+  "disabled_folder": "_Disabled_By_S4MO"
+}

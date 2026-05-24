@@ -1,16 +1,22 @@
 from __future__ import annotations
 
-from PySide6.QtCore import QPoint, QRectF, Qt
-from PySide6.QtGui import QColor, QPainter, QPen, QPolygon
+from PySide6.QtCore import QPoint, QRectF, QSize, Qt
+from PySide6.QtGui import QColor, QIcon, QPainter, QPainterPath, QPixmap, QPolygon
 from PySide6.QtWidgets import (
+    QAbstractItemView,
     QFrame,
     QHBoxLayout,
+    QHeaderView,
     QLabel,
     QPushButton,
     QSizePolicy,
+    QTableWidget,
+    QTreeWidget,
     QVBoxLayout,
     QWidget,
 )
+
+from s4mo.resources import asset_path
 
 
 def clear_layout(layout) -> None:
@@ -46,7 +52,7 @@ class MetricCard(Card):
         layout.setContentsMargins(13, 12, 13, 12)
         layout.setSpacing(4)
 
-        layout.addWidget(BadgeIcon(accent, icon))
+        layout.addWidget(PngIcon(icon, accent))
 
         self.label = QLabel(label)
         self.label.setObjectName("MetricLabel")
@@ -65,50 +71,16 @@ class MetricCard(Card):
             self.hint.setText(hint)
 
 
-class BadgeIcon(QWidget):
-    def __init__(self, color: str, icon: str) -> None:
+class PngIcon(QLabel):
+    def __init__(self, icon: str, fallback_color: str = "#1264f5") -> None:
         super().__init__()
-        self.color = QColor(color)
-        self.icon = icon
         self.setFixedSize(36, 36)
-
-    def paintEvent(self, event) -> None:
-        painter = QPainter(self)
-        painter.setRenderHint(QPainter.Antialiasing)
-        bg = QColor(self.color)
-        bg.setAlpha(34)
-        painter.setPen(Qt.NoPen)
-        painter.setBrush(bg)
-        painter.drawRoundedRect(QRectF(0, 0, 36, 36), 9, 9)
-
-        pen = QPen(self.color, 2.5, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin)
-        painter.setPen(pen)
-        painter.setBrush(Qt.NoBrush)
-
-        if self.icon == "folder":
-            painter.drawRoundedRect(QRectF(8, 14, 20, 13), 3, 3)
-            painter.drawLine(10, 14, 15, 10)
-            painter.drawLine(15, 10, 21, 10)
-            painter.drawLine(21, 10, 25, 14)
-        elif self.icon == "drive":
-            painter.drawRoundedRect(QRectF(9, 9, 18, 18), 4, 4)
-            painter.drawLine(12, 22, 24, 22)
-            painter.drawPoint(23, 14)
-        elif self.icon == "duplicate":
-            painter.drawRoundedRect(QRectF(13, 8, 13, 17), 3, 3)
-            painter.drawRoundedRect(QRectF(8, 13, 13, 17), 3, 3)
-            painter.drawLine(15, 16, 15, 26)
-            painter.drawLine(11, 21, 19, 21)
-        elif self.icon == "code":
-            painter.setFont(self.font())
-            painter.drawText(QRectF(4, 6, 28, 24), Qt.AlignCenter, "</>")
-        elif self.icon == "warning":
-            triangle = QPolygon([QPoint(18, 7), QPoint(29, 28), QPoint(7, 28)])
-            painter.drawPolygon(triangle)
-            painter.drawLine(18, 14, 18, 22)
-            painter.drawPoint(18, 25)
-        else:
-            painter.drawEllipse(QRectF(14, 14, 16, 16))
+        icon_path = asset_path(f"ui_icons/{icon}.png")
+        if icon_path.exists():
+            self.setPixmap(QPixmap(str(icon_path)).scaled(36, 36, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+            return
+        self.setObjectName("MetricIconFallback")
+        self.setStyleSheet(f"#MetricIconFallback {{ background: {fallback_color}; border-radius: 9px; }}")
 
 
 class MacTitleBar(QWidget):
@@ -174,28 +146,38 @@ class Header(QWidget):
 
 
 class ActionRow(Card):
-    def __init__(self, title: str, subtitle: str, button_text: str = "›") -> None:
+    def __init__(self, title: str, subtitle: str, button_text: str = "", icon: str | None = None) -> None:
         super().__init__()
         self.setMinimumHeight(56)
         layout = QHBoxLayout(self)
         layout.setContentsMargins(16, 12, 16, 12)
         layout.setSpacing(12)
 
+        if icon:
+            layout.addWidget(PngIcon(icon))
+
         text_box = QVBoxLayout()
         text_box.setContentsMargins(0, 0, 0, 0)
         text_box.setSpacing(2)
         title_label = QLabel(title)
+        title_label.setObjectName("ActionRowTitle")
         title_label.setWordWrap(True)
-        title_label.setStyleSheet("font-weight: 800; background: transparent;")
         subtitle_label = QLabel(subtitle)
+        subtitle_label.setObjectName("ActionRowSubtitle")
         subtitle_label.setWordWrap(True)
-        subtitle_label.setStyleSheet("color: #667085; font-size: 12px; background: transparent;")
         text_box.addWidget(title_label)
         text_box.addWidget(subtitle_label)
 
         button = QPushButton(button_text)
         button.setObjectName("IconButton")
         button.setFixedSize(38, 32)
+        if not button_text:
+            icon_path = asset_path("ui_icons/arrow-right.png")
+            if icon_path.exists():
+                button.setIcon(QIcon(str(icon_path)))
+                button.setIconSize(QSize(18, 18))
+            else:
+                button.setText(">")
 
         layout.addLayout(text_box)
         layout.addStretch()
@@ -229,10 +211,20 @@ class PlumbobLogo(QWidget):
         painter.drawPolygon(QPolygon([QPoint(center_x, bottom), QPoint(17, middle), QPoint(center_x, 37)]))
 
 
+class AppLogo(QLabel):
+    def __init__(self, size: int = 58, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setFixedSize(size, size)
+        self.setAlignment(Qt.AlignCenter)
+        icon_path = asset_path("icon.png")
+        if icon_path.exists():
+            self.setPixmap(QPixmap(str(icon_path)).scaled(size, size, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+
+
 class SectionTitle(QLabel):
     def __init__(self, text: str) -> None:
         super().__init__(text)
-        self.setStyleSheet("font-size: 16px; font-weight: 800; background: transparent;")
+        self.setObjectName("SectionTitle")
 
 
 def make_button(text: str, primary: bool = False, danger: bool = False) -> QPushButton:
@@ -243,6 +235,43 @@ def make_button(text: str, primary: bool = False, danger: bool = False) -> QPush
         button.setObjectName("PrimaryButton" if primary else "SecondaryButton")
     button.setCursor(Qt.PointingHandCursor)
     return button
+
+
+def rounded_pixmap(source: QPixmap, size: QSize, radius: int) -> QPixmap:
+    scaled = source.scaled(size, Qt.KeepAspectRatioByExpanding, Qt.SmoothTransformation)
+    x = max(0, (scaled.width() - size.width()) // 2)
+    y = max(0, (scaled.height() - size.height()) // 2)
+    cropped = scaled.copy(x, y, size.width(), size.height())
+
+    result = QPixmap(size)
+    result.fill(Qt.transparent)
+    painter = QPainter(result)
+    painter.setRenderHint(QPainter.Antialiasing)
+    path = QPainterPath()
+    path.addRoundedRect(QRectF(0, 0, size.width(), size.height()), radius, radius)
+    painter.setClipPath(path)
+    painter.drawPixmap(0, 0, cropped)
+    painter.end()
+    return result
+
+
+def configure_data_table(table: QTableWidget | QTreeWidget) -> None:
+    table.setAlternatingRowColors(True)
+    table.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+    table.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
+    table.setWordWrap(False)
+    table.setTextElideMode(Qt.ElideRight)
+    table.setUniformRowHeights(True) if isinstance(table, QTreeWidget) else None
+    table.verticalScrollBar().setSingleStep(24)
+    if isinstance(table, QTableWidget):
+        table.verticalHeader().setVisible(False)
+        table.verticalHeader().setDefaultSectionSize(44)
+        table.setSelectionBehavior(QAbstractItemView.SelectRows)
+    header = table.header() if isinstance(table, QTreeWidget) else table.horizontalHeader()
+    header.setStretchLastSection(True)
+    header.setDefaultAlignment(Qt.AlignLeft | Qt.AlignVCenter)
+    for column in range(header.count()):
+        header.setSectionResizeMode(column, QHeaderView.Stretch)
 
 
 def horizontal_spacer() -> QWidget:

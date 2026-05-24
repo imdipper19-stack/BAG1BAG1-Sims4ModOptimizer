@@ -36,27 +36,39 @@ class DashboardPage(QWidget):
         top = QHBoxLayout()
         top.addWidget(Header("Добро пожаловать!", "Держите свою папку Mods в идеальном состоянии."))
         top.addStretch()
-        scan_button = make_button("Проверить Mods", primary=True)
-        scan_button.clicked.connect(self.scan_requested.emit)
-        cancel_button = make_button("Остановить")
-        cancel_button.clicked.connect(self.cancel_scan_requested.emit)
-        top.addWidget(scan_button)
-        top.addWidget(cancel_button)
+        self._scan_button = make_button("Проверить Mods", primary=True)
+        self._scan_button.clicked.connect(self.scan_requested.emit)
+        self._cancel_button = make_button("Остановить")
+        self._cancel_button.clicked.connect(self.cancel_scan_requested.emit)
+        self._cancel_button.setVisible(False)
+        top.addWidget(self._scan_button)
+        top.addWidget(self._cancel_button)
         root.addLayout(top)
+
+        # Scan progress bar (hidden by default)
+        self._progress_bar = QProgressBar()
+        self._progress_bar.setRange(0, 100)
+        self._progress_bar.setValue(0)
+        self._progress_bar.setTextVisible(True)
+        self._progress_bar.setFormat("Сканирование... %p%")
+        self._progress_bar.setFixedHeight(22)
+        self._progress_bar.setVisible(False)
+        root.addWidget(self._progress_bar)
 
         metrics = QGridLayout()
         metrics.setSpacing(10)
         specs = [
-            ("mods", "Найдено модов:", "0", "Всего файлов в папке", "#1264f5", "folder"),
-            ("size", "Вес папки:", "0 B", "Общий размер", "#2da44e", "drive"),
-            ("duplicates", "Дубликаты:", "0", "Групп дубликатов", "#f59f00", "duplicate"),
-            ("scripts", "Script mods:", "0", "Файлов скриптов", "#9b51e0", "code"),
-            ("suspicious", "Подозрительные:", "0", "Требуют проверки", "#ef4444", "warning"),
+            ("mods",       "Найдено модов:",          "0",   "Всего файлов в папке",      "#1264f5", "folder"),
+            ("size",       "Вес папки:",               "0 B", "Общий размер",              "#2da44e", "drive"),
+            ("duplicates", "Дубликаты:",               "0",   "Групп дубликатов",          "#f59f00", "duplicate"),
+            ("conflicts",  "Конфликты:",               "0",   "Возможных конфликтов",      "#ef4444", "warning"),
+            ("scripts",    "Script mods:",             "0",   "Файлов скриптов",           "#9b51e0", "code"),
+            ("suspicious", "Подозрительные:",          "0",   "Требуют проверки",          "#ef4444", "warning"),
         ]
         for index, (key, label, value, hint, accent, icon) in enumerate(specs):
             card = MetricCard(label, value, hint, accent, icon)
             self.metric_cards[key] = card
-            metrics.addWidget(card, 0, index)
+            metrics.addWidget(card, index // 3, index % 3)
         root.addLayout(metrics)
 
         self.warning_banner = Card()
@@ -64,9 +76,9 @@ class DashboardPage(QWidget):
         banner_layout = QHBoxLayout(self.warning_banner)
         banner_layout.setContentsMargins(16, 12, 16, 12)
         self.status_label = QLabel("Статус: выберите папку Mods и запустите проверку.")
-        self.status_label.setStyleSheet("font-size: 15px; font-weight: 800; background: transparent;")
+        self.status_label.setObjectName("WarningTitle")
         self.status_hint = QLabel("Программа не удаляет моды автоматически и показывает только возможные проблемы.")
-        self.status_hint.setStyleSheet("color: #344054; background: transparent;")
+        self.status_hint.setObjectName("WarningText")
         banner_text = QVBoxLayout()
         banner_text.addWidget(self.status_label)
         banner_text.addWidget(self.status_hint)
@@ -98,20 +110,20 @@ class DashboardPage(QWidget):
         actions_content_layout.setContentsMargins(0, 0, 8, 0)
         actions_content_layout.setSpacing(8)
         actions = [
-            ("Проверить Mods", "Полная проверка папки Mods", self.scan_requested),
-            ("Найти дубликаты", "Показать точные и похожие копии", self.duplicates_requested),
-            ("Найти конфликты", "Найти простые конфликтные признаки", self.conflicts_requested),
-            ("Создать профиль", "Собрать набор категорий", self.profiles_requested),
-            ("Запустить 50/50 поиск", "Пошагово найти проблемный мод", self.fifty_requested),
-            ("Отключить тяжёлые CC", "Переместить крупные low-risk package", self.disable_heavy_requested),
-            ("Сделать backup", "Создать резервную копию Mods", self.backup_requested),
-            ("Очистить кэш", "Удалить кэш после изменений", self.cache_requested),
-            ("Вернуть последнее", "Откатить последнее отключение", self.restore_requested),
-            ("Сохранить отчёт", "Экспортировать базовый отчёт", self.report_requested),
-            ("Помощник после вылета", "Разобрать lastException/lastCrash", self.crash_helper_requested),
+            ("Проверить Mods", "Полная проверка папки Mods", self.scan_requested, "folder"),
+            ("Найти дубликаты", "Показать точные и похожие копии", self.duplicates_requested, "duplicates"),
+            ("Найти конфликты", "Найти простые конфликтные признаки", self.conflicts_requested, "conflicts"),
+            ("Создать профиль", "Собрать набор категорий", self.profiles_requested, "profiles"),
+            ("Запустить 50/50 поиск", "Пошагово найти проблемный мод", self.fifty_requested, "fifty"),
+            ("Отключить тяжёлые CC", "Переместить крупные low-risk package", self.disable_heavy_requested, "warning"),
+            ("Сделать backup", "Создать резервную копию Mods", self.backup_requested, "backup"),
+            ("Очистить кэш", "Удалить кэш после изменений", self.cache_requested, "cache"),
+            ("Вернуть последнее", "Откатить последнее отключение", self.restore_requested, "restore"),
+            ("Сохранить отчёт", "Экспортировать базовый отчёт", self.report_requested, "report"),
+            ("Помощник после вылета", "Разобрать lastException/lastCrash", self.crash_helper_requested, "crash"),
         ]
-        for title, subtitle, signal in actions:
-            row = ActionRow(title, subtitle)
+        for title, subtitle, signal, icon in actions:
+            row = ActionRow(title, subtitle, icon=icon)
             row.button.clicked.connect(signal.emit)
             actions_content_layout.addWidget(row)
         actions_content_layout.addStretch()
@@ -122,13 +134,35 @@ class DashboardPage(QWidget):
 
         self._show_empty_categories()
 
-    def set_result(self, result: ScanResult) -> None:
+    def set_scanning(self, scanning: bool) -> None:
+        """Show/hide scan progress UI."""
+        self._scan_button.setEnabled(not scanning)
+        self._cancel_button.setVisible(scanning)
+        self._progress_bar.setVisible(scanning)
+        if scanning:
+            self._progress_bar.setValue(0)
+            self._progress_bar.setFormat("Сканирование...")
+        else:
+            self._progress_bar.setVisible(False)
+
+    def update_progress(self, current: int, total: int, message: str) -> None:
+        """Update the progress bar during scanning."""
+        if total > 0:
+            self._progress_bar.setValue(int(current / total * 100))
+        self._progress_bar.setFormat(f"{message} ({current}/{total})" if total > 0 else message)
+
+    def set_result(self, result: ScanResult, conflict_count: int = 0, suspicious_after_update: int = 0) -> None:
         summary = result.summary
         self.metric_cards["mods"].set_value(f"{summary.total_files:,}".replace(",", " "), "Всего файлов в папке")
         self.metric_cards["size"].set_value(format_size(summary.total_size_bytes), "Общий размер")
         self.metric_cards["duplicates"].set_value(str(len(result.duplicate_groups)), "Групп дубликатов")
+        self.metric_cards["conflicts"].set_value(str(conflict_count), "Возможных конфликтов")
         self.metric_cards["scripts"].set_value(str(summary.script_mods), "Файлов скриптов")
-        self.metric_cards["suspicious"].set_value(str(summary.suspicious_files), "Требуют проверки")
+        self.metric_cards["suspicious"].set_value(
+            str(summary.suspicious_files),
+            f"Высокий риск: {summary.high_risk_files}" if suspicious_after_update == 0
+            else f"После обновления: {suspicious_after_update}",
+        )
 
         if summary.high_risk_files or summary.suspicious_files:
             self.status_label.setText("Статус: есть файлы, которые стоит проверить.")
@@ -149,7 +183,7 @@ class DashboardPage(QWidget):
     def _show_empty_categories(self) -> None:
         clear_layout(self.category_layout)
         label = QLabel("После сканирования здесь появятся самые тяжёлые категории.")
-        label.setStyleSheet("color: #667085; background: transparent;")
+        label.setObjectName("MutedText")
         self.category_layout.addWidget(label)
 
 
@@ -161,17 +195,17 @@ class CategoryBar(QWidget):
         layout.setSpacing(12)
         name = QLabel(category)
         name.setMinimumWidth(120)
-        name.setStyleSheet("font-weight: 700; background: transparent;")
+        name.setObjectName("StrongText")
         progress = QProgressBar()
         progress.setRange(0, 1000)
         progress.setValue(int(ratio * 1000))
         progress.setTextVisible(False)
         size_label = QLabel(format_size(size))
         size_label.setMinimumWidth(80)
-        size_label.setStyleSheet("color: #344054; background: transparent;")
+        size_label.setObjectName("BodyText")
         percent = QLabel(f"{ratio * 100:.1f}%")
         percent.setMinimumWidth(55)
-        percent.setStyleSheet("color: #667085; background: transparent;")
+        percent.setObjectName("MutedText")
         layout.addWidget(name)
         layout.addWidget(progress, 1)
         layout.addWidget(size_label)

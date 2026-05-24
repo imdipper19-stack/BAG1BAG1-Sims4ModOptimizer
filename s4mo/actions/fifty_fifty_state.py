@@ -20,7 +20,9 @@ class SavedFiftyFiftyState:
 
 def save_fifty_fifty_state(state: SavedFiftyFiftyState, path: Path = STATE_PATH) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(asdict(state), ensure_ascii=False, indent=2), encoding="utf-8")
+    temp_path = path.with_name(f"{path.name}.tmp")
+    temp_path.write_text(json.dumps(asdict(state), ensure_ascii=False, indent=2), encoding="utf-8")
+    temp_path.replace(path)
 
 
 def load_fifty_fifty_state(path: Path = STATE_PATH) -> SavedFiftyFiftyState | None:
@@ -28,6 +30,8 @@ def load_fifty_fifty_state(path: Path = STATE_PATH) -> SavedFiftyFiftyState | No
         return None
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(data, dict):
+            return None
         return SavedFiftyFiftyState(
             mods_path=str(data["mods_path"]),
             candidates=list(data["candidates"]),
@@ -41,5 +45,5 @@ def load_fifty_fifty_state(path: Path = STATE_PATH) -> SavedFiftyFiftyState | No
 def clear_fifty_fifty_state(path: Path = STATE_PATH) -> None:
     try:
         path.unlink()
-    except FileNotFoundError:
+    except (FileNotFoundError, OSError):
         return

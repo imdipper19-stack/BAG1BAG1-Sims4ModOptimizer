@@ -1,0 +1,33 @@
+{
+  "high_risk": [
+    "script",
+    "core",
+    "ui",
+    "overhaul",
+    "injector",
+    "wicked",
+    "basemental",
+    "mccc",
+    "mc_cmd_center",
+    "turbodriver",
+    "sacrificial",
+    "lumpinou",
+    "kuttoe",
+    "roburky"
+  ],
+  "medium_risk": [
+    "default",
+    "override",
+    "replacement",
+    "slider",
+    "preset",
+    "trait",
+    "career",
+    "aspiration",
+    "tuning",
+    "xml"
+  ],
+  "high_risk_categories": ["Script Mods", "UI"],
+  "medium_risk_categories": ["Traits", "Careers", "Gameplay", "Overrides"],
+  "low_risk_categories": ["Hair", "Clothes", "Shoes", "Makeup", "Skin", "BuildBuy", "Archives"]
+}

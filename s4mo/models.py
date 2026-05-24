@@ -55,6 +55,7 @@ class ScanResult:
     duplicate_groups: tuple[DuplicateGroup, ...] = field(default_factory=tuple)
     category_sizes: dict[str, int] = field(default_factory=dict)
     scanned_at: datetime = field(default_factory=datetime.now)
+    new_hashes: dict[tuple[str, int, str], str] = field(default_factory=dict)
 
     @property
     def exact_duplicate_groups(self) -> tuple[DuplicateGroup, ...]:

@@ -26,10 +26,19 @@ def restore_file(mods_path: Path, disabled_path: Path, original_path: Path | Non
         original_path = original_path.resolve()
         if not is_relative_to(original_path, mods_path):
             raise ValueError("Restore destination is outside the selected Mods folder.")
+        if is_relative_to(original_path, disabled_root):
+            raise ValueError("Restore destination cannot be inside the disabled quarantine folder.")
 
     destination = unique_destination(original_path)
     destination.parent.mkdir(parents=True, exist_ok=True)
-    shutil.move(str(disabled_path), str(destination))
+    try:
+        shutil.move(str(disabled_path), str(destination))
+    except PermissionError as exc:
+        raise PermissionError(
+            f"Не удалось переместить файл — возможно, он используется другой программой или игрой.\n{disabled_path.name}"
+        ) from exc
+    if not destination.exists() or disabled_path.exists():
+        raise OSError(f"File restore verification failed: {disabled_path} -> {destination}")
 
     return ActionRecord(
         action_type="restore_file",
